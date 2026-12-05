@@ -121,6 +121,18 @@ describe("language preference and UI", () => {
     });
     expect(div.textContent).toContain("曲を見比べる");
   });
+  it("translates a matched recording difference without changing the English source", () => {
+    expect(translate("en", " · text differs; recording matched")).toBe(
+      " · text differs; recording matched",
+    );
+    expect(translate("en", " · text differs")).toBe(" · text differs");
+    expect(translate("ja", " · text differs; recording matched")).toBe(
+      " ・表記は異なりますが、曲は一致しています",
+    );
+    expect(translate("ja", " · text differs")).toBe(" ・表記に違いあり");
+    expect(translate("ja", "unchanged")).toBe("曲が変更なし");
+    expect(translate("en", "unchanged")).toBe("unchanged");
+  });
   it("substitutes placeholders literally and preserves unmapped diagnostics", () => {
     expect(translate("ja", "Listen to {title}", { title: "$& <Remix>" })).toBe(
       "$& <Remix>を試聴",

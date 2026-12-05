@@ -402,7 +402,7 @@
   "{count} playlist remains in the saved batch.": "{count}件のプレイリストが残っています。",
   "{count} playlists remain in the saved batch.": "{count}件のプレイリストが残っています。",
   "Saved progress: {count} remaining": "保存された進行状況：残り{count}件",
-  " · text differs; recording matched": "・表記は異なりますが、曲は一致しています",
+  "· text differs; recording matched": "・表記は異なりますが、曲は一致しています",
   "Duration": "曲の長さ",
   "Progress could not be saved. Discard saved progress before resuming.": "進行状況を保存できませんでした。保存された進行状況を破棄してから再開してください。",
   "Eligible tracks across playlists (separate from Buy Later)": "複数プレイリストの購入候補（保存リストとは別）",

@@ -13,7 +13,7 @@ import {
 } from "@/lib/storage/analysisHistory";
 import { buildPurchasePlan } from "@/lib/domain/purchasePlan";
 import { effectiveOwned } from "@/lib/domain/libraryMatch";
-import { selectDisplayedTracks } from "@/lib/ui/selectors";
+import { allChangesUnchanged, selectDisplayedTracks } from "@/lib/ui/selectors";
 import type { PlaylistRow, ResultState } from "@/lib/types";
 const row = (
   title = "Song",
@@ -175,6 +175,16 @@ describe("playlist differences", () => {
         sortKey: "none",
       }),
     ).toHaveLength(2);
+  });
+  it("treats only the raw unchanged status as an empty change list", () => {
+    expect(
+      allChangesUnchanged([
+        { changeStatus: "unchanged" },
+        { changeStatus: "unchanged" },
+      ]),
+    ).toBe(true);
+    expect(allChangesUnchanged([{ changeStatus: "rechecked" }])).toBe(false);
+    expect(allChangesUnchanged([])).toBe(true);
   });
   it("keeps a duration verdict change visible after save and restore", () => {
     const identity = {

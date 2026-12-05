@@ -58,6 +58,31 @@ describe("purchase workflow", () => {
       [...div.querySelectorAll("mark")].map((x) => x.textContent).join(" "),
     ).toContain("Bob");
     expect(div.textContent).toContain("Artist credits · text differs");
+    const matched = {
+      ...track,
+      title: "Song",
+      artist: "Ada",
+      owned: true,
+      ownedReason: "exact",
+      libraryMatch: {
+        status: "matched" as const,
+        reason: "exact",
+        matched_title: "Song",
+        matched_artist: "Ada",
+        requested_duration_ms: 254469,
+        matched_duration_ms: 254000,
+      },
+    };
+    const matchedView = document.createElement("div");
+    matchedView.innerHTML = renderToStaticMarkup(
+      <RecordingComparison track={matched} />,
+    );
+    expect(matchedView.textContent).toContain(
+      "Duration · text differs; recording matched",
+    );
+    expect(matchedView.textContent).toContain("254.5 s");
+    expect(matchedView.textContent).toContain("254.0 s");
+    expect(matchedView.textContent).not.toContain("表記は異なります");
     expect(JSON.stringify(row)).toBe(before);
   });
 });
