@@ -31,6 +31,7 @@ import {
   buyLaterBatch,
   buyLaterBatchSummary,
 } from "@/lib/domain/buyLaterBatch";
+import { allChangesUnchanged } from "@/lib/ui/selectors";
 import { getBuyQueueItemId, useBuyQueue } from "../lib/state/useBuyQueue";
 import { getOtherStores as _getOtherStores } from "../lib/playlist/stores";
 import AnalyzeForm from "./components/AnalyzeForm";
@@ -665,9 +666,7 @@ function PageInner() {
                   emptyMessage={
                     filters.changesOnly &&
                     vm.currentResult.changeSummary?.hasPrevious &&
-                    vm.currentResult.tracks.every(
-                      (t) => t.changeStatus === tr("unchanged"),
-                    )
+                    allChangesUnchanged(vm.currentResult.tracks)
                       ? tr(
                           "Nothing changed since the last analysis. Show all tracks to review the full playlist.",
                         )

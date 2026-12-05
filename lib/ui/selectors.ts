@@ -14,6 +14,13 @@ export interface FilterOptions {
   sortKey: "none" | "artist" | "album" | "title";
 }
 
+/** Raw change status. Translations of "unchanged" must not be used for this check. */
+export function allChangesUnchanged(
+  tracks: ReadonlyArray<{ changeStatus?: string }>,
+): boolean {
+  return tracks.every((track) => track.changeStatus === "unchanged");
+}
+
 /**
  * Pure selector: compute displayedTracks from result + filters.
  * Single source of truth for derived track list.
