@@ -7,6 +7,8 @@ const samples = [
   '<?xml version="1.0" encoding="UTF-8"?><DJ_PLAYLISTS><COLLECTION><TRACK Name="Song" Artist="" TotalTime="180" Location="file:///private/music.wav"/><TRACK Name="Other" TotalTime="invalid"/></COLLECTION></DJ_PLAYLISTS>',
   "<DJ_PLAYLISTS><COLLECTION><TRACK Name='Quote \" inside' Artist='A' Album='B'/><!-- note --><TRACK Name='Nested'><FOLDER><TRACK Name='Hidden'/></FOLDER></TRACK></COLLECTION></DJ_PLAYLISTS>",
   `<DJ_PLAYLISTS><COLLECTION>${'<TRACK Name="T" Artist="A" Album="B"/>'.repeat(3)}</COLLECTION></DJ_PLAYLISTS>`,
+  '<DJ_PLAYLISTS><COLLECTION><TRACK Name="Hello\nWorld" Artist="A\tB">note</TRACK></COLLECTION></DJ_PLAYLISTS>',
+  `<DJ_PLAYLISTS><COLLECTION><TRACK Name="Hello&#10;World" Artist="A&#9;B"/></COLLECTION></DJ_PLAYLISTS>`,
 ];
 
 describe("worker XML scan", () => {
@@ -18,6 +20,19 @@ describe("worker XML scan", () => {
     "<DJ_PLAYLISTS/>",
     "<R><COLLECTION/><COLLECTION/></R>",
     '<!DOCTYPE R [<!ENTITY e "bad">]><R><COLLECTION/></R>',
+    `<DJ_PLAYLISTS><COLLECTION><TRACK Name="First" Name="Second" Artist="A"/></COLLECTION></DJ_PLAYLISTS>`,
+    `<DJ_PLAYLISTS><COLLECTION><TRACK Name="A & B" Artist="C"/></COLLECTION></DJ_PLAYLISTS>`,
+    `<DJ_PLAYLISTS><COLLECTION><TRACK Name="A < B" Artist="C"/></COLLECTION></DJ_PLAYLISTS>`,
+    `<DJ_PLAYLISTS><COLLECTION><TRACK Name="A&#0;B" Artist="C"/></COLLECTION></DJ_PLAYLISTS>`,
+    `<DJ_PLAYLISTS><COLLECTION><TRACK Name="A&#x1;B" Artist="C"/></COLLECTION></DJ_PLAYLISTS>`,
+    `<DJ_PLAYLISTS><COLLECTION><TRACK Name="A&#xD800;B" Artist="C"/></COLLECTION></DJ_PLAYLISTS>`,
+    `<DJ_PLAYLISTS><COLLECTION><TRACK Name="A&#xFFFE;B" Artist="C"/></COLLECTION></DJ_PLAYLISTS>`,
+    `<DJ_PLAYLISTS><COLLECTION><TRACK Name="A &amp B" Artist="C"/></COLLECTION></DJ_PLAYLISTS>`,
+    `note<DJ_PLAYLISTS><COLLECTION><TRACK Name="Song" Artist="A"/></COLLECTION></DJ_PLAYLISTS>`,
+    `<DJ_PLAYLISTS><COLLECTION><TRACK Name="Song" Artist="A"/></COLLECTION></DJ_PLAYLISTS>note`,
+    `<DJ_PLAYLISTS><!-- bad--comment --><COLLECTION><TRACK Name="Song" Artist="A"/></COLLECTION></DJ_PLAYLISTS>`,
+    ` <?xml version="1.0"?><DJ_PLAYLISTS><COLLECTION><TRACK Name="Song" Artist="A"/></COLLECTION></DJ_PLAYLISTS>`,
+    `<DJ_PLAYLISTS><COLLECTION><TRACK Name="Song" Artist="A">A & B</TRACK></COLLECTION></DJ_PLAYLISTS>`,
   ])("rejects %# with the same error", (xml) => {
     let dom = "";
     let scanned = "";
@@ -33,5 +48,13 @@ describe("worker XML scan", () => {
     }
     expect(dom.length).toBeGreaterThan(0);
     expect(scanned).toBe(dom);
+  });
+  it("rejects a leading BOM before the XML declaration", () => {
+    // Chrome's DOMParser rejects this. jsdom accepts it, so it is not compared here.
+    expect(() =>
+      scanLibraryEntries(
+        '\uFEFF<?xml version="1.0"?><DJ_PLAYLISTS><COLLECTION/></DJ_PLAYLISTS>',
+      ),
+    ).toThrow("Invalid XML file.");
   });
 });
