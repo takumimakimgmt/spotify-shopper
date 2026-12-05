@@ -11,27 +11,12 @@ function _parseActiveTabFromQuery(raw: string | null): string | null {
 }
 
 /**
-HOTFIX SPEC (Playlist Shopper)
-- Separate concerns:
-  - uiTab: "all" | "toBuy" | "owned" (table filter tab)
-  - activeTab: string | null (selected analyzed playlist key)
-  - persistedResults: MultiResult[] (saved analyses)
-- Hydrate rules:
-  1) Load persistedResults on mount
-  2) If activeTab is null OR not found in persistedResults, set activeTab = first key or null
-  3) If persistedResults empty, show empty state (no table)
-- Never persist uiTab. Persist only:
-  - activeTab
-  - persistedResults (capped)
-- Error routing:
-  - xmlError is shown ONLY under XML input
-  - playlistUrlError is shown ONLY under playlist input
-- XML size:
-  - MAX_XML_BYTES = 50 * 1024 * 1024
-  - If exceeded, set xmlError and DO NOT set playlistUrlError
-TODO:
-- Implement guard + fallback for activeTab
-- Implement XML max size and correct error message
+Result workspace
+- categoryFilter: all | toBuy | owned | unknown | unchecked
+  These map to the library states: all, not in XML, matched/confirmed, needs review, not checked.
+- activeTab: selected saved playlist. After hydration, an unknown tab falls back to the first saved result.
+- XML size uses MAX_XML_BYTES (50 MiB) in validateXmlSize. Oversize errors stay on the XML field.
+- The browser flow does not upload XML. Matching stays in the local worker.
 */
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import React, { useEffect, useRef, Suspense } from "react";

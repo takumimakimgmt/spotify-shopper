@@ -8,7 +8,7 @@ const item = z
     type: z.string(),
     name: z.string(),
     is_local: z.boolean().optional(),
-    duration_ms: z.number().finite().positive().optional(),
+    duration_ms: z.unknown().nullish(),
     artists: z.array(z.object({ name: z.string() })).optional(),
     album: z.object({ name: z.string() }).optional(),
     external_ids: z.object({ isrc: z.string().optional() }).optional(),
@@ -140,9 +140,15 @@ export async function authenticatedPlaylist(
           skippedUnavailable++;
           continue;
         }
+        const duration =
+          typeof track.duration_ms === "number" &&
+          Number.isInteger(track.duration_ms) &&
+          track.duration_ms > 0
+            ? track.duration_ms
+            : undefined;
         tracks.push({
           title: track.name,
-          duration_ms: track.duration_ms,
+          ...(duration ? { duration_ms: duration } : {}),
           artist: (track.artists || []).map((a) => a.name).join(", "),
           album: track.album?.name || "",
           isrc: track.external_ids?.isrc,

@@ -68,6 +68,7 @@ describe("PlaylistResponseSchema", () => {
           links: null,
           owned: null,
           owned_reason: null,
+          duration_ms: null,
           track_key_primary: null,
           track_key_fallback: null,
         },

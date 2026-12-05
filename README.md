@@ -41,10 +41,23 @@ See [the design system](docs/DESIGN.md) for shared visual rules, component roles
 ## Known Limitations
 
 - Matching depends on playlist metadata and the exported Rekordbox XML.
-- Original XML files up to 50 MiB are matched locally using a Web Worker. XML and library metadata are not uploaded; the hosted transfer ceiling does not apply to local matching.
-- Saved results use browser local storage and may be cleared by the browser.
+- Original XML files up to 50 MiB, 100,000 library entries and 10,000 playlist tracks are checked locally. Matching runs in a Web Worker. Parsing the XML still uses the main thread before that, so a large file can pause the page. XML and library metadata are not uploaded.
+- Spotify `duration_ms` is kept only when that track's provider value is a positive whole number of milliseconds. Missing, null, zero, negative, decimal, string, and boolean values omit that track's duration. Nothing is parsed out of a string or filled in from another track. A saved result that has no duration does not gain one when only the XML is checked again. Fetch the Spotify playlist again; a duration can affect the verdict only for tracks Spotify supplied it for. Duration never proves that two recordings are the same or that a track is owned. When both sides have a duration and they differ by more than 2 seconds, the row is "Needs review". An ISRC match is unchanged by duration alone.
+- The browser matcher is rules version 5. The legacy server XML endpoints still use rules version 3 and a 3 MiB upload cap. The page does not call those endpoints. In production the backend requires `BACKEND_PROXY_TOKEN` on `/api/*`. The frontend proxy attaches that token to the upstream request. The browser does not send it.
+- Saved results use browser local storage and may be cleared by the browser. A stored analysis keeps the duration it had when it was saved.
 - Purchase links are best-effort search or store links when available.
 - Only Spotify playlist URLs are supported in the current sharing flow.
+
+## Library states
+
+Each row is one of:
+
+- Not in XML
+- Matches XML, or confirmed by you
+- Needs review
+- Not checked — add XML
+
+"Not in XML" applies only to the selected export.
 
 ## Not Included Yet
 

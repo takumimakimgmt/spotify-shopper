@@ -7,6 +7,10 @@ import {
   useReviewDecisions,
 } from "@/lib/state/useReviewDecisions";
 import { withPlaylistChanges } from "@/lib/domain/playlistChanges";
+import {
+  normalizeStoredResults,
+  serializeAnalysisHistory,
+} from "@/lib/storage/analysisHistory";
 import { buildPurchasePlan } from "@/lib/domain/purchasePlan";
 import { effectiveOwned } from "@/lib/domain/libraryMatch";
 import { selectDisplayedTracks } from "@/lib/ui/selectors";
@@ -171,6 +175,117 @@ describe("playlist differences", () => {
         sortKey: "none",
       }),
     ).toHaveLength(2);
+  });
+  it("keeps a duration verdict change visible after save and restore", () => {
+    const identity = {
+      spotifyUrl: "https://open.spotify.com/track/durationcase",
+    };
+    const previous = result(
+      [
+        row("Song", {
+          ...identity,
+          owned: true,
+          ownedReason: "exact",
+          libraryMatch: {
+            status: "matched",
+            reason: "exact",
+            matched_title: "Song",
+            matched_artist: "A & B",
+            matched_duration_ms: 240000,
+          },
+        }),
+      ],
+      "xml",
+    );
+    previous.meta = {
+      ownership_rules_version: 5,
+      rekordbox: { library_sha256: "xml", matched_at: "earlier" },
+    };
+    const next = result(
+      [
+        row("Song", {
+          ...identity,
+          durationMs: 180000,
+          owned: null,
+          ownedReason: "duration_mismatch",
+          libraryMatch: {
+            status: "review",
+            reason: "duration_mismatch",
+            matched_title: "Song",
+            matched_artist: "A & B",
+            requested_duration_ms: 180000,
+            matched_duration_ms: 240000,
+          },
+        }),
+      ],
+      "xml",
+    );
+    next.meta = {
+      ownership_rules_version: 5,
+      rekordbox: { library_sha256: "xml", matched_at: "later" },
+    };
+    const diff = withPlaylistChanges(next, previous);
+    expect(diff.changeSummary?.rechecked).toBe(1);
+    const restored = normalizeStoredResults(
+      JSON.parse(serializeAnalysisHistory([["p", diff]])),
+    );
+    expect(
+      selectDisplayedTracks(restored![0][1].tracks, {
+        changesOnly: true,
+        categoryFilter: "all",
+        searchQuery: "",
+        sortKey: "none",
+      }).map((track) => track.title),
+    ).toEqual(["Song"]);
+  });
+  it("rechecks a review row when only the automatic reason changes", () => {
+    const review = {
+      owned: null,
+      libraryMatch: {
+        status: "review" as const,
+        reason: "fuzzy",
+        matched_title: "Song",
+        matched_artist: "A & B",
+      },
+    };
+    const previous = result([row("Song", { ...review, ownedReason: "fuzzy" })]);
+    const next = result([
+      row("Song", {
+        ...review,
+        ownedReason: "subtitle_mismatch",
+        libraryMatch: { ...review.libraryMatch, reason: "subtitle_mismatch" },
+      }),
+    ]);
+    expect(withPlaylistChanges(next, previous).tracks[0].changeStatus).toBe(
+      "rechecked",
+    );
+  });
+  it("keeps a repeated check unchanged when the verdict and reason stay the same", () => {
+    const match = {
+      libraryMatch: {
+        status: "matched" as const,
+        reason: "exact",
+        matched_title: "Song",
+        matched_artist: "A & B",
+      },
+    };
+    const previous = result([
+      row("Song", { ...match, owned: true, ownedReason: null }),
+    ]);
+    previous.meta = {
+      ownership_rules_version: 5,
+      rekordbox: { library_sha256: "xml", matched_at: "earlier" },
+    };
+    const next = result([
+      row("Song", { ...match, owned: true, ownedReason: undefined }),
+    ]);
+    next.meta = {
+      ownership_rules_version: 5,
+      rekordbox: { library_sha256: "xml", matched_at: "later" },
+    };
+    expect(withPlaylistChanges(next, previous).tracks[0].changeStatus).toBe(
+      "unchanged",
+    );
   });
   it("rechecks unchanged rows when XML or rules change and counts duplicate occurrences", () => {
     const old = result([row(), row()]);

@@ -32,6 +32,12 @@ export type LocalMatch = {
 const equal = (a: string[], b: string[]) =>
   JSON.stringify(a) === JSON.stringify(b);
 
+function usableDuration(value: number | null | undefined): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
+    : undefined;
+}
+
 export function matchLibraryCore(
   tracks: MatchInput[],
   library: LibraryEntry[],
@@ -69,9 +75,11 @@ export function matchLibraryCore(
       throw new Error("Local matching exceeded its time budget.");
     let confirmed: { reason: string; candidate: LibraryEntry } | undefined;
     let review: { reason: string; candidate: LibraryEntry } | undefined;
+    const requestedDuration = usableDuration(track.duration_ms);
     function compatible(candidate: LibraryEntry) {
       const requestedIsrc = (track.isrc || "").trim().toUpperCase(),
         candidateIsrc = (candidate.isrc || "").trim().toUpperCase();
+      const candidateDuration = usableDuration(candidate.duration_ms);
       const reason =
         requestedIsrc && candidateIsrc && requestedIsrc !== candidateIsrc
           ? "isrc_conflict"
@@ -85,9 +93,9 @@ export function matchLibraryCore(
                   annotationSignature(candidate.title),
                 )
               ? "title_annotation_mismatch"
-              : track.duration_ms &&
-                  candidate.duration_ms &&
-                  Math.abs(track.duration_ms - candidate.duration_ms) > 2000
+              : requestedDuration &&
+                  candidateDuration &&
+                  Math.abs(requestedDuration - candidateDuration) > 2000
                 ? "duration_mismatch"
                 : candidate.artist.trim() &&
                     !equal(
@@ -142,6 +150,7 @@ export function matchLibraryCore(
     }
     const evidence = confirmed || review;
     const owned = confirmed ? true : review ? null : false;
+    const matchedDuration = usableDuration(evidence?.candidate.duration_ms);
     return {
       owned,
       owned_reason: evidence?.reason || null,
@@ -150,12 +159,10 @@ export function matchLibraryCore(
         reason: evidence?.reason || "no_match",
         matched_title: evidence?.candidate.title ?? null,
         matched_artist: evidence?.candidate.artist ?? null,
-        ...(track.duration_ms
-          ? { requested_duration_ms: track.duration_ms }
+        ...(requestedDuration
+          ? { requested_duration_ms: requestedDuration }
           : {}),
-        ...(evidence?.candidate.duration_ms
-          ? { matched_duration_ms: evidence.candidate.duration_ms }
-          : {}),
+        ...(matchedDuration ? { matched_duration_ms: matchedDuration } : {}),
       },
     };
   });
@@ -214,10 +221,11 @@ export function matchLibrary(
       },
     );
     if (!candidates.length) return match;
-    const delta = (entry: LibraryEntry) =>
-      track.duration_ms && entry.duration_ms
-        ? Math.abs(track.duration_ms - entry.duration_ms)
-        : Infinity;
+    const delta = (entry: LibraryEntry) => {
+      const requested = usableDuration(track.duration_ms);
+      const library = usableDuration(entry.duration_ms);
+      return requested && library ? Math.abs(requested - library) : Infinity;
+    };
     const candidate = candidates.reduce((best, entry) =>
       delta(entry) < delta(best) ? entry : best,
     );
@@ -239,11 +247,11 @@ export function matchLibrary(
         reason,
         matched_title: candidate.title,
         matched_artist: candidate.artist,
-        ...(track.duration_ms
-          ? { requested_duration_ms: track.duration_ms }
+        ...(usableDuration(track.duration_ms)
+          ? { requested_duration_ms: usableDuration(track.duration_ms) }
           : {}),
-        ...(candidate.duration_ms
-          ? { matched_duration_ms: candidate.duration_ms }
+        ...(usableDuration(candidate.duration_ms)
+          ? { matched_duration_ms: usableDuration(candidate.duration_ms) }
           : {}),
       },
     };

@@ -272,6 +272,8 @@ export interface components {
       album?: string | null;
       /** Isrc */
       isrc?: string | null;
+      /** Duration Ms */
+      duration_ms?: number | null;
       /** Spotify Url */
       spotify_url?: string | null;
       /** Apple Url */
