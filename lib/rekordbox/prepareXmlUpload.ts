@@ -1,4 +1,5 @@
 import type { LibraryEntry } from "./localMatcher";
+import { scanLibraryEntries } from "./scanLibraryXml";
 import { MAX_XML_BYTES, MAX_XML_UPLOAD_BYTES } from "../constants";
 
 const prepared = new WeakMap<File, Promise<File>>();
@@ -58,6 +59,17 @@ export function parseLibraryXml(text: string): LibraryEntry[] {
     entries.push(track);
   }
   return entries;
+}
+
+/** Entries kept for local matching. Paths, cues and playlists are not retained. */
+export function libraryEntriesFromXml(text: string): LibraryEntry[] {
+  return scanLibraryEntries(text).map((entry) => ({
+    title: entry.title.trim(),
+    artist: entry.artist.trim(),
+    album: entry.album.trim(),
+    isrc: entry.isrc,
+    duration_ms: entry.duration_ms,
+  }));
 }
 
 /** Legacy transfer helper; the browser matching path does not upload XML. */

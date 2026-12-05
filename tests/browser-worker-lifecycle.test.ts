@@ -1,6 +1,6 @@
 import { webcrypto } from "node:crypto";
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { matchInBrowser } from "@/lib/rekordbox/browserMatch";
+import { matchInBrowser, readLocalLibrary } from "@/lib/rekordbox/browserMatch";
 
 class FakeWorker {
   static instances: FakeWorker[] = [];
@@ -15,22 +15,27 @@ class FakeWorker {
   terminate() {
     this.terminated = true;
   }
-  postMessage() {
+  postMessage(data?: { file?: File }) {
     if (FakeWorker.mode === "abort") {
       FakeWorker.abort?.();
       return;
     }
     queueMicrotask(() =>
       this.onmessage?.({
-        data: {
-          matches: [
-            {
-              owned: false,
-              owned_reason: null,
-              library_match: { status: "not_found", reason: "no_match" },
+        data: data?.file
+          ? {
+              entries: [{ title: "Song", artist: "A", album: "" }],
+              fingerprint: "library",
+            }
+          : {
+              matches: [
+                {
+                  owned: false,
+                  owned_reason: null,
+                  library_match: { status: "not_found", reason: "no_match" },
+                },
+              ],
             },
-          ],
-        },
       } as MessageEvent),
     );
   }
@@ -55,7 +60,11 @@ describe("local worker lifetime", () => {
     );
     expect(result.matches[0].owned).toBe(false);
     expect(result.meta.match_engine).toBe("browser-v1");
-    expect(FakeWorker.instances[0].terminated).toBe(true);
+    expect(result.meta.rekordbox?.library_sha256).toBe("library");
+    expect(FakeWorker.instances.map((worker) => worker.terminated)).toEqual([
+      true,
+      true,
+    ]);
   });
   it("terminates a cancelled worker without returning partial matches", async () => {
     vi.stubGlobal("crypto", webcrypto);
@@ -70,7 +79,33 @@ describe("local worker lifetime", () => {
         controller.signal,
       ),
     ).rejects.toMatchObject({ name: "AbortError" });
-    expect(FakeWorker.instances[0].terminated).toBe(true);
+    expect(FakeWorker.instances.map((worker) => worker.terminated)).toEqual([
+      true,
+    ]);
+  });
+  it("keeps timers running while a library file is read", async () => {
+    vi.stubGlobal("crypto", webcrypto);
+    vi.stubGlobal(
+      "Worker",
+      class DelayedWorker {
+        onmessage: ((event: MessageEvent) => void) | undefined;
+        terminate() {}
+        postMessage() {
+          setTimeout(() => {
+            this.onmessage?.({
+              data: { entries: [], fingerprint: "library" },
+            } as MessageEvent);
+          }, 20);
+        }
+      },
+    );
+    let ticks = 0;
+    const timer = setInterval(() => {
+      ticks += 1;
+    }, 5);
+    await readLocalLibrary(file());
+    clearInterval(timer);
+    expect(ticks).toBeGreaterThan(0);
   });
   it("does not fall back to XML upload if workers are unavailable", async () => {
     vi.stubGlobal("crypto", webcrypto);

@@ -1,4 +1,3 @@
-import { parseLibraryXml, readXmlFile } from "./prepareXmlUpload";
 import { MAX_XML_BYTES } from "../constants";
 import {
   LOCAL_RULES_VERSION,
@@ -8,37 +7,79 @@ import {
 } from "./localMatcher";
 import type { ApiMeta } from "../types";
 
+const WORKER_UNAVAILABLE =
+  "Local matching is unavailable in this browser. Your XML has not been sent anywhere.";
+
 const libraries = new WeakMap<
   File,
   Promise<{ entries: LibraryEntry[]; fingerprint: string }>
 >();
+
+function prepareLibraryInWorker(
+  file: File,
+  signal?: AbortSignal,
+): Promise<{ entries: LibraryEntry[]; fingerprint: string }> {
+  if (typeof Worker === "undefined") throw new Error(WORKER_UNAVAILABLE);
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./library.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    let settled = false;
+    const cleanup = () => {
+      settled = true;
+      signal?.removeEventListener("abort", abort);
+      worker.terminate();
+    };
+    const fail = (error: unknown) => {
+      if (settled) return;
+      cleanup();
+      reject(error);
+    };
+    const abort = () =>
+      fail(signal?.reason || new DOMException("Aborted", "AbortError"));
+    signal?.addEventListener("abort", abort, { once: true });
+    if (signal?.aborted) {
+      abort();
+      return;
+    }
+    worker.onerror = () => fail(new Error(WORKER_UNAVAILABLE));
+    worker.onmessage = (
+      event: MessageEvent<{
+        entries?: LibraryEntry[];
+        fingerprint?: string;
+        error?: string;
+      }>,
+    ) => {
+      if (settled) return;
+      if (event.data.error) {
+        fail(new Error(event.data.error));
+        return;
+      }
+      if (
+        !Array.isArray(event.data.entries) ||
+        typeof event.data.fingerprint !== "string"
+      ) {
+        fail(new Error("Incomplete local library result."));
+        return;
+      }
+      const prepared = {
+        entries: event.data.entries,
+        fingerprint: event.data.fingerprint,
+      };
+      cleanup();
+      resolve(prepared);
+    };
+    worker.postMessage({ file });
+  });
+}
+
 export async function readLocalLibrary(file: File, signal?: AbortSignal) {
   signal?.throwIfAborted();
   if (file.size > MAX_XML_BYTES)
     throw new Error("XML file too large (max 50MB).");
   let parsed = libraries.get(file);
   if (!parsed) {
-    parsed = readXmlFile(file).then(async (text) => {
-      const entries = parseLibraryXml(text).map((entry) => ({
-        title: entry.title.trim(),
-        artist: entry.artist.trim(),
-        album: entry.album.trim(),
-        isrc: entry.isrc,
-        duration_ms: entry.duration_ms,
-      }));
-      const digest = await crypto.subtle.digest(
-        "SHA-256",
-        new TextEncoder().encode(
-          JSON.stringify({ schema: "local-library-v1", entries }),
-        ),
-      );
-      return {
-        entries,
-        fingerprint: Array.from(new Uint8Array(digest), (b) =>
-          b.toString(16).padStart(2, "0"),
-        ).join(""),
-      };
-    });
+    parsed = prepareLibraryInWorker(file, signal);
     libraries.set(file, parsed);
     void parsed.catch(() => libraries.delete(file));
   }
