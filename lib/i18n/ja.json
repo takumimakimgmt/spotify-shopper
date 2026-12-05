@@ -100,6 +100,7 @@
   "No store found": "購入先が見つかりません",
   "Open playlist": "プレイリストを開く",
   "Checking all tracks…": "全曲をチェック中…",
+  "Check cancelled. Saved results were kept.": "チェックを中断しました。保存済みの結果はそのままです。",
   "Export CSV": "CSVを書き出す",
   "Export as CSV": "CSVを書き出す",
   "Updated:": "更新：",

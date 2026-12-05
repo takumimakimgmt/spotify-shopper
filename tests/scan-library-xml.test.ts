@@ -7,6 +7,7 @@ const samples = [
   '<?xml version="1.0" encoding="UTF-8"?><DJ_PLAYLISTS><COLLECTION><TRACK Name="Song" Artist="" TotalTime="180" Location="file:///private/music.wav"/><TRACK Name="Other" TotalTime="invalid"/></COLLECTION></DJ_PLAYLISTS>',
   "<DJ_PLAYLISTS><COLLECTION><TRACK Name='Quote \" inside' Artist='A' Album='B'/><!-- note --><TRACK Name='Nested'><FOLDER><TRACK Name='Hidden'/></FOLDER></TRACK></COLLECTION></DJ_PLAYLISTS>",
   `<DJ_PLAYLISTS><COLLECTION>${'<TRACK Name="T" Artist="A" Album="B"/>'.repeat(3)}</COLLECTION></DJ_PLAYLISTS>`,
+  `<DJ_PLAYLISTS><COLLECTION xmlns="urn:rb"><TRACK Name="A" Artist="B"/></COLLECTION></DJ_PLAYLISTS>`,
   '<DJ_PLAYLISTS><COLLECTION><TRACK Name="Hello\nWorld" Artist="A\tB">note</TRACK></COLLECTION></DJ_PLAYLISTS>',
   `<DJ_PLAYLISTS><COLLECTION><TRACK Name="Hello&#10;World" Artist="A&#9;B"/></COLLECTION></DJ_PLAYLISTS>`,
 ];
@@ -33,6 +34,8 @@ describe("worker XML scan", () => {
     `<DJ_PLAYLISTS><!-- bad--comment --><COLLECTION><TRACK Name="Song" Artist="A"/></COLLECTION></DJ_PLAYLISTS>`,
     ` <?xml version="1.0"?><DJ_PLAYLISTS><COLLECTION><TRACK Name="Song" Artist="A"/></COLLECTION></DJ_PLAYLISTS>`,
     `<DJ_PLAYLISTS><COLLECTION><TRACK Name="Song" Artist="A">A & B</TRACK></COLLECTION></DJ_PLAYLISTS>`,
+    `<DJ_PLAYLISTS><rb:COLLECTION/></DJ_PLAYLISTS>`,
+    `<DJ_PLAYLISTS xmlns:rb="urn:rb"><rb:COLLECTION><rb:TRACK Name="A" Artist="B"/></rb:COLLECTION></DJ_PLAYLISTS>`,
   ])("rejects %# with the same error", (xml) => {
     let dom = "";
     let scanned = "";

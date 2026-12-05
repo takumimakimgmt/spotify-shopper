@@ -611,13 +611,19 @@ function PageInner() {
                   displayedTracks={vm.displayedTracks}
                   rekordboxFile={analyzer.rekordboxFile}
                   rekordboxDate={analyzer.rekordboxDate}
-                  applySnapshotWithXml={async (file, result, tracks) => {
+                  applySnapshotWithXml={async (
+                    file,
+                    result,
+                    tracks,
+                    signal,
+                  ) => {
                     await actions.applySnapshotWithXml(
                       file,
                       analyzer.multiResults.find(
                         ([key]) => key === activeTab,
                       )?.[1] ?? result,
                       tracks,
+                      signal,
                     );
                   }}
                   handleExportCSV={() =>
