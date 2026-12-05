@@ -23,6 +23,7 @@ export const TrackModelSchema = z
     artist: z.string(),
     album: z.string().nullable().optional(),
     isrc: z.string().nullable().optional(),
+    duration_ms: z.number().finite().nullable().optional(),
     spotify_url: z.string().nullable().optional(),
     apple_url: z.string().nullable().optional(),
     links: StoreLinksModelSchema.nullable().optional(),

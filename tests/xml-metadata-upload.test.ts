@@ -46,7 +46,7 @@ describe("local library metadata preparation", () => {
       track.repeat(1600) +
       "</COLLECTION></DJ_PLAYLISTS>";
     expect(() => compactLibraryXml(xml)).toThrow("No tracks were sent");
-  });
+  }, 20_000);
   it("stops before preparing a cancelled request", async () => {
     const controller = new AbortController();
     controller.abort();

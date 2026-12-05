@@ -1,6 +1,26 @@
 import type { PlaylistRow, ResultState } from "../types";
 import { metadataKey, recordingKey } from "./recordingIdentity";
 
+function sameMissing<T>(
+  left: T | null | undefined,
+  right: T | null | undefined,
+): boolean {
+  return (left ?? null) === (right ?? null);
+}
+
+/** Automatic XML verdict only. Human review and match timestamps are not changes. */
+function automaticMatchChanged(
+  current: PlaylistRow,
+  previous: PlaylistRow,
+): boolean {
+  return (
+    !sameMissing(current.owned, previous.owned) ||
+    !sameMissing(current.ownedReason, previous.ownedReason) ||
+    !sameMissing(current.libraryMatch?.status, previous.libraryMatch?.status) ||
+    !sameMissing(current.libraryMatch?.reason, previous.libraryMatch?.reason)
+  );
+}
+
 function sourceKey(track: PlaylistRow): string {
   const spotify = track.spotifyUrl?.match(
     /spotify\.com\/track\/([A-Za-z0-9]+)/,
@@ -49,7 +69,7 @@ export function withPlaylistChanges(
       ? "added"
       : metadataKey(t) !== metadataKey(old)
         ? "changed"
-        : contextChanged
+        : contextChanged || automaticMatchChanged(t, old)
           ? "rechecked"
           : "unchanged";
     counts[changeStatus]++;
