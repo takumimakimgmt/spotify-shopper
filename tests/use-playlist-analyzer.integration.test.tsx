@@ -285,6 +285,79 @@ describe("usePlaylistAnalyzer Spotify flow", () => {
     expect(saveRekordboxXmlFileMock).toHaveBeenCalledWith(file);
   });
 
+  test("finishes the XML save after results are committed even if cancel arrives", async () => {
+    getPlaylistMock.mockResolvedValue(playlistResponse());
+    await act(async () => {
+      root.render(<Harness onRender={(api) => void (currentApi = api)} />);
+    });
+    act(() => currentApi!.setPlaylistUrlInput(spotifyPlaylistUrl));
+    await act(async () => {
+      await currentApi!.handleAnalyze({ preventDefault() {} } as FormEvent);
+    });
+    const result = currentApi!.multiResults[0][1];
+    matchSnapshotWithXmlMock.mockImplementation(async (raw: string) => {
+      const snapshot = JSON.parse(raw);
+      return {
+        ...snapshot,
+        tracks: snapshot.tracks.map((t: Record<string, unknown>) => ({
+          ...t,
+          owned: true,
+          owned_reason: "exact",
+        })),
+        meta: { ownership_rules_version: 3 },
+      };
+    });
+    let releaseSave: (() => void) | null = null;
+    saveRekordboxXmlFileMock.mockImplementation(
+      (file: File) =>
+        new Promise((resolve) => {
+          releaseSave = () =>
+            resolve({
+              filename: file.name,
+              uploadedAt: "2026-06-12T00:00:00.000Z",
+              lastModified: file.lastModified,
+              size: file.size,
+              type: file.type || "text/xml",
+            });
+        }),
+    );
+    const file = new File(["<DJ_PLAYLISTS/>"], "new-library.xml", {
+      type: "text/xml",
+    });
+    const controller = new AbortController();
+    let settled = "";
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = currentApi!
+        .applySnapshotWithXml(file, result, result.tracks, controller.signal)
+        .then(
+          () => {
+            settled = "resolved";
+          },
+          () => {
+            settled = "rejected";
+          },
+        );
+      await Promise.resolve();
+    });
+    expect(saveRekordboxXmlFileMock).toHaveBeenCalledWith(file);
+    expect(
+      currentApi!.multiResults[0][1].tracks.every((t) => t.owned === true),
+    ).toBe(true);
+    controller.abort();
+    await act(async () => {
+      releaseSave?.();
+      await pending;
+    });
+    expect(settled).toBe("resolved");
+    expect(currentApi!.multiResults[0][1].rekordboxMeta?.filename).toBe(
+      "new-library.xml",
+    );
+    expect(
+      currentApi!.multiResults[0][1].tracks.every((t) => t.owned === true),
+    ).toBe(true);
+  });
+
   test("a failed restored playlist can be retried without retaining old XML claims", async () => {
     localStorage.setItem(
       STORAGE_RESULTS,

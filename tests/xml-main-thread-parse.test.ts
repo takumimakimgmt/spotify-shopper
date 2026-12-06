@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import { parseLibraryXml } from "@/lib/rekordbox/prepareXmlUpload";
+import {
+  libraryEntriesFromXml,
+  parseLibraryXml,
+} from "@/lib/rekordbox/prepareXmlUpload";
 
 function syntheticXml(tracks: number, cues: number) {
   const parts = ["<DJ_PLAYLISTS><COLLECTION>"];
@@ -57,4 +60,10 @@ it("parses synthetic XML on the calling thread", async () => {
     if (process.env.MEASURE_XML) console.info(JSON.stringify(measurement));
   }
   expect(measurements[0].parseMs).toBeGreaterThanOrEqual(0);
+  const retained = libraryEntriesFromXml(syntheticXml(1, 2));
+  expect(retained[0].title).toBe("Track 0");
+  expect(JSON.stringify(retained[0])).not.toContain("private");
+  expect(JSON.stringify(libraryEntriesFromXml(syntheticXml(1, 2)))).toBe(
+    JSON.stringify(retained),
+  );
 }, 20_000);

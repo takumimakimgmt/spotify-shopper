@@ -1,6 +1,6 @@
 "use client";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
-import React, { useState, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import type { PlaylistRow, ResultState } from "../../lib/types";
 
 import ErrorAlert from "./ErrorAlert";
@@ -19,6 +19,8 @@ interface SidePanelsProps {
     file: File,
     current: ResultState,
     displayedTracks: PlaylistRow[],
+    signal?: AbortSignal,
+    onCommit?: () => void,
   ) => Promise<void>;
   handleExportCSV: () => void;
 }
@@ -37,14 +39,22 @@ export function SidePanels({
   const { language, t: tr } = useI18n();
 
   const uploadRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const committingRef = useRef(false);
   const [matching, setMatching] = useState(false);
+  const [committing, setCommitting] = useState(false);
   const [matchMessage, setMatchMessage] = useState<string | null>(null);
   const [xmlError, setXmlError] = useState<string | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
+  const cancelCheck = () => {
+    if (committingRef.current) return;
+    abortRef.current?.abort();
+  };
   const handleXmlChange: React.ChangeEventHandler<HTMLInputElement> = async (
     ev,
   ) => {
     const file = ev.target.files?.[0];
-    if (!file || matching) return;
+    if (!file || abortRef.current) return;
     if (file.size > MAX_XML_BYTES) {
       const mb = (file.size / (1024 * 1024)).toFixed(1);
       setXmlError(
@@ -53,20 +63,43 @@ export function SidePanels({
       ev.target.value = "";
       return;
     }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    committingRef.current = false;
     try {
       setMatching(true);
+      setCommitting(false);
       setMatchMessage(null);
       setXmlError(null);
-      await applySnapshotWithXml(file, currentResult, currentResult.tracks);
+      await applySnapshotWithXml(
+        file,
+        currentResult,
+        currentResult.tracks,
+        controller.signal,
+        () => {
+          committingRef.current = true;
+          setCommitting(true);
+        },
+      );
       setMatchMessage(
         tr("Checked all {count} tracks.", {
           count: currentResult.tracks.length,
         }),
       );
     } catch (e: unknown) {
+      if (
+        controller.signal.aborted ||
+        (e instanceof DOMException && e.name === "AbortError")
+      ) {
+        setMatchMessage("Check cancelled. Saved results were kept.");
+        return;
+      }
       const errorMsg = e instanceof Error ? e.message : String(e);
       setXmlError(`XML apply failed: ${errorMsg}`);
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+      committingRef.current = false;
+      setCommitting(false);
       setMatching(false);
       ev.target.value = "";
     }
@@ -88,15 +121,21 @@ export function SidePanels({
         <div className="flex flex-wrap items-center gap-3 border-l-2 border-accent pl-4">
           <button
             type="button"
-            disabled={matching || currentResult.tracks.length === 0}
-            onClick={() => uploadRef.current?.click()}
+            disabled={
+              committing || (!matching && currentResult.tracks.length === 0)
+            }
+            onClick={() =>
+              matching ? cancelCheck() : uploadRef.current?.click()
+            }
             className="ps-action-secondary"
           >
-            {tr(matching ? "Checking all tracks…" : "Check with rekordbox XML")}
+            {tr(matching ? "Cancel" : "Check with rekordbox XML")}
           </button>
           <p className="text-sm text-secondary">
             {tr(
-              "Add XML to check your library. Browsing and store search still work without it.",
+              matching
+                ? "Checking all tracks…"
+                : "Add XML to check your library. Browsing and store search still work without it.",
             )}
           </p>
         </div>
@@ -156,13 +195,15 @@ export function SidePanels({
               )}
               <button
                 type="button"
-                disabled={matching || currentResult.tracks.length === 0}
-                onClick={() => uploadRef.current?.click()}
+                disabled={
+                  committing || (!matching && currentResult.tracks.length === 0)
+                }
+                onClick={() =>
+                  matching ? cancelCheck() : uploadRef.current?.click()
+                }
                 className="min-h-9 rounded-md border border-white/15 px-3 py-2 text-slate-200 hover:border-white/30 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
               >
-                {matching
-                  ? tr("Checking all tracks…")
-                  : tr("Check all tracks against XML")}
+                {matching ? tr("Cancel") : tr("Check all tracks against XML")}
               </button>
               <button
                 type="button"

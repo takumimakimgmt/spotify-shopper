@@ -16,7 +16,7 @@ Result workspace
   These map to the library states: all, not in XML, matched/confirmed, needs review, not checked.
 - activeTab: selected saved playlist. After hydration, an unknown tab falls back to the first saved result.
 - XML size uses MAX_XML_BYTES (50 MiB) in validateXmlSize. Oversize errors stay on the XML field.
-- The browser flow does not upload XML. Matching stays in the local worker.
+- The browser flow does not upload XML. Reading and matching stay in local workers.
 */
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import React, { useEffect, useRef, Suspense } from "react";
@@ -611,13 +611,21 @@ function PageInner() {
                   displayedTracks={vm.displayedTracks}
                   rekordboxFile={analyzer.rekordboxFile}
                   rekordboxDate={analyzer.rekordboxDate}
-                  applySnapshotWithXml={async (file, result, tracks) => {
+                  applySnapshotWithXml={async (
+                    file,
+                    result,
+                    tracks,
+                    signal,
+                    onCommit,
+                  ) => {
                     await actions.applySnapshotWithXml(
                       file,
                       analyzer.multiResults.find(
                         ([key]) => key === activeTab,
                       )?.[1] ?? result,
                       tracks,
+                      signal,
+                      onCommit,
                     );
                   }}
                   handleExportCSV={() =>

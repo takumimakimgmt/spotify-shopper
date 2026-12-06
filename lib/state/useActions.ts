@@ -36,6 +36,8 @@ export interface ActionsAPI {
     file: File,
     result: ResultState,
     tracks: PlaylistRow[],
+    signal?: AbortSignal,
+    onCommit?: () => void,
   ) => Promise<void>;
 
   // Export CSV

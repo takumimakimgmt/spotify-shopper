@@ -438,6 +438,7 @@ export function usePlaylistAnalyzer() {
 
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef<number>(0);
+  const xmlCheckRef = useRef(0);
   useEffect(
     () => () => {
       requestIdRef.current += 1;
@@ -962,7 +963,11 @@ export function usePlaylistAnalyzer() {
     file: File,
     currentResult: ResultState,
     _displayedTracks: PlaylistRow[],
+    signal?: AbortSignal,
+    onCommit?: () => void,
   ) => {
+    const checkId = ++xmlCheckRef.current;
+    const cancelled = () => signal?.aborted || checkId !== xmlCheckRef.current;
     const sizeError = validateXmlSize(file);
     if (sizeError) throw new Error(sizeError);
     // This action always rechecks the full playlist, regardless of visible filters.
@@ -1011,7 +1016,12 @@ export function usePlaylistAnalyzer() {
       }),
     };
 
-    const matched = await matchSnapshotWithXml(JSON.stringify(snapshot), file);
+    const matched = await matchSnapshotWithXml(
+      JSON.stringify(snapshot),
+      file,
+      signal,
+    );
+    if (cancelled()) throw new DOMException("Aborted", "AbortError");
     const matchedTracks = getProp(matched, "tracks");
     if (
       !Array.isArray(matchedTracks) ||
@@ -1019,7 +1029,10 @@ export function usePlaylistAnalyzer() {
     )
       throw new Error("Incomplete local XML matching response. Please retry.");
     const matchMeta = normalizeMeta(getProp(matched, "meta")) ?? {};
-    // Validate before scheduling a state update so failures reach the XML UI.
+    // Reading and matching can still be cancelled. Once this returns, the
+    // result is committed and a later abort must not discard it.
+    if (cancelled()) throw new DOMException("Aborted", "AbortError");
+    onCommit?.();
     applySnapshotOwnership(baseTracks, baseTracks, matchedTracks);
     setMultiResults((prev) =>
       prev.map(([url, result]) => {
