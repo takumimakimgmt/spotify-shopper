@@ -36,7 +36,12 @@ function trackEntry(tag: SaxesTag): LibraryEntry | "too-long" {
 export function scanLibraryEntries(xml: string): LibraryEntry[] {
   if (/<!\s*(DOCTYPE|ENTITY)\b/i.test(xml)) throw new Error(UNSUPPORTED_XML);
   if (xml.charCodeAt(0) === 0xfeff) throw new Error("Invalid XML file.");
-  const parser = new SaxesParser({ xmlns: true });
+  const parser = new SaxesParser({
+    xmlns: true,
+    // Match DOMParser, which rejects XML 1.1 character references.
+    defaultXMLVersion: "1.0",
+    forceXMLVersion: true,
+  });
   const entries: LibraryEntry[] = [];
   const stack: string[] = [];
   let depth = 0;
@@ -52,6 +57,9 @@ export function scanLibraryEntries(xml: string): LibraryEntry[] {
     throw new Error(UNSUPPORTED_XML);
   });
   parser.on("opentag", (tag) => {
+    // DOMParser reports a parsererror element for malformed XML, and
+    // querySelector("parsererror") also matches a real element of that name.
+    if (tag.local === "parsererror") throw new Error("Invalid XML file.");
     nodes += 1;
     if (tag.name === "COLLECTION") collections += 1;
     const nextDepth = depth + 1;

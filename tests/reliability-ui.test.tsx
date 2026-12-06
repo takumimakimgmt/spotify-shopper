@@ -241,4 +241,69 @@ describe("persistent purchase queue and XML actions", () => {
     expect(container.textContent).not.toContain("XML apply failed");
     expect(container.textContent).toContain("Check all tracks against XML");
   });
+  it("keeps a committed XML check when cancel is clicked during the save", async () => {
+    const result = {
+      title: "P",
+      total: 1,
+      tracks: [track],
+      playlistUrl: "u",
+      analyzedAt: 0,
+    } as ResultState;
+    let release: () => void = () => {};
+    const apply = vi.fn(
+      (
+        _file: File,
+        _result: ResultState,
+        _tracks: PlaylistRow[],
+        signal: AbortSignal,
+        onCommit?: () => void,
+      ) =>
+        new Promise<void>((resolve) => {
+          onCommit?.();
+          release = () => {
+            expect(signal.aborted).toBe(false);
+            resolve();
+          };
+        }),
+    );
+    await act(async () => {
+      root.render(
+        <SidePanels
+          currentResult={result}
+          ownedCount={0}
+          toBuyCount={1}
+          unknownCount={0}
+          displayedTracks={[track]}
+          rekordboxFile={null}
+          applySnapshotWithXml={apply}
+          handleExportCSV={() => {}}
+        />,
+      );
+    });
+    const input = container.querySelector("input[type=file]")!;
+    const file = new File(["<DJ_PLAYLISTS/>"], "library.xml", {
+      type: "text/xml",
+    });
+    Object.defineProperty(input, "files", { value: [file] });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const cancelButtons = Array.from(
+      container.querySelectorAll("button"),
+    ).filter((button) => button.textContent === "Cancel");
+    expect(cancelButtons.length).toBeGreaterThan(0);
+    expect(cancelButtons.every((button) => button.disabled)).toBe(true);
+    await act(async () => {
+      cancelButtons.forEach((button) => button.click());
+    });
+    await act(async () => {
+      release();
+    });
+    expect(apply.mock.calls[0]?.[3].aborted).toBe(false);
+    expect(container.textContent).toContain("Checked all 1 tracks.");
+    expect(container.textContent).not.toContain(
+      "Check cancelled. Saved results were kept.",
+    );
+    expect(container.textContent).not.toContain("XML apply failed");
+  });
 });

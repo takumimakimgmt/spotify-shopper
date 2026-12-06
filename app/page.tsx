@@ -616,6 +616,7 @@ function PageInner() {
                     result,
                     tracks,
                     signal,
+                    onCommit,
                   ) => {
                     await actions.applySnapshotWithXml(
                       file,
@@ -624,6 +625,7 @@ function PageInner() {
                       )?.[1] ?? result,
                       tracks,
                       signal,
+                      onCommit,
                     );
                   }}
                   handleExportCSV={() =>

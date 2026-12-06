@@ -20,6 +20,7 @@ interface SidePanelsProps {
     current: ResultState,
     displayedTracks: PlaylistRow[],
     signal?: AbortSignal,
+    onCommit?: () => void,
   ) => Promise<void>;
   handleExportCSV: () => void;
 }
@@ -39,11 +40,16 @@ export function SidePanels({
 
   const uploadRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const committingRef = useRef(false);
   const [matching, setMatching] = useState(false);
+  const [committing, setCommitting] = useState(false);
   const [matchMessage, setMatchMessage] = useState<string | null>(null);
   const [xmlError, setXmlError] = useState<string | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
-  const cancelCheck = () => abortRef.current?.abort();
+  const cancelCheck = () => {
+    if (committingRef.current) return;
+    abortRef.current?.abort();
+  };
   const handleXmlChange: React.ChangeEventHandler<HTMLInputElement> = async (
     ev,
   ) => {
@@ -59,8 +65,10 @@ export function SidePanels({
     }
     const controller = new AbortController();
     abortRef.current = controller;
+    committingRef.current = false;
     try {
       setMatching(true);
+      setCommitting(false);
       setMatchMessage(null);
       setXmlError(null);
       await applySnapshotWithXml(
@@ -68,8 +76,11 @@ export function SidePanels({
         currentResult,
         currentResult.tracks,
         controller.signal,
+        () => {
+          committingRef.current = true;
+          setCommitting(true);
+        },
       );
-      if (controller.signal.aborted) return;
       setMatchMessage(
         tr("Checked all {count} tracks.", {
           count: currentResult.tracks.length,
@@ -87,6 +98,8 @@ export function SidePanels({
       setXmlError(`XML apply failed: ${errorMsg}`);
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
+      committingRef.current = false;
+      setCommitting(false);
       setMatching(false);
       ev.target.value = "";
     }
@@ -108,7 +121,9 @@ export function SidePanels({
         <div className="flex flex-wrap items-center gap-3 border-l-2 border-accent pl-4">
           <button
             type="button"
-            disabled={!matching && currentResult.tracks.length === 0}
+            disabled={
+              committing || (!matching && currentResult.tracks.length === 0)
+            }
             onClick={() =>
               matching ? cancelCheck() : uploadRef.current?.click()
             }
@@ -180,7 +195,9 @@ export function SidePanels({
               )}
               <button
                 type="button"
-                disabled={!matching && currentResult.tracks.length === 0}
+                disabled={
+                  committing || (!matching && currentResult.tracks.length === 0)
+                }
                 onClick={() =>
                   matching ? cancelCheck() : uploadRef.current?.click()
                 }
