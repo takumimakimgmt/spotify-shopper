@@ -360,6 +360,7 @@ function PageInner() {
           onClose={() => setQueueOpen(false)}
           items={queueItems}
           onRemove={buyQueue.removeItem}
+          onSetPurchaseStatus={buyQueue.setPurchaseStatus}
           onClear={buyQueue.clearItems}
           onUndoRemove={buyQueue.undoRemove}
           removedCount={buyQueue.removedCount}

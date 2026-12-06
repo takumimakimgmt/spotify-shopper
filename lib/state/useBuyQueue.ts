@@ -7,6 +7,11 @@ import {
   type QueueContext,
   type QueueEvidence,
 } from "../domain/buyQueueEvidence";
+import {
+  isPurchaseStatus,
+  normalizePurchaseStatus,
+  type PurchaseStatus,
+} from "../domain/purchaseStatus";
 import { recordingKey } from "../domain/recordingIdentity";
 import type { PlaylistRow } from "../types";
 
@@ -24,6 +29,7 @@ export type BuyQueueItem = {
   buyStore: string;
   addedAt: number;
   evidence?: QueueEvidence;
+  purchaseStatus?: PurchaseStatus;
 };
 
 function itemId(track: PlaylistRow) {
@@ -47,11 +53,19 @@ function parseQueue(raw: string | null): BuyQueueItem[] {
       Number.isFinite(item.addedAt),
   );
   if (!valid) throw new Error("Saved purchase queue contains invalid items.");
-  return parsed.map((item) => ({
-    ...item,
-    id: recordingKey(item),
-    evidence: parseQueueEvidence(item.evidence),
-  }));
+  return parsed.map((item) => {
+    const purchaseStatus = normalizePurchaseStatus(
+      (item as { purchaseStatus?: unknown }).purchaseStatus,
+    );
+    const next: BuyQueueItem = {
+      ...item,
+      id: recordingKey(item),
+      evidence: parseQueueEvidence(item.evidence),
+    };
+    if (purchaseStatus) next.purchaseStatus = purchaseStatus;
+    else delete next.purchaseStatus;
+    return next;
+  });
 }
 
 function saveQueue(items: BuyQueueItem[]): boolean {
@@ -221,6 +235,25 @@ export function useBuyQueue() {
     });
     setRemoved([]);
   }, [restored, removed]);
+  const setPurchaseStatus = useCallback(
+    (id: string, status: PurchaseStatus) => {
+      if (!restored) {
+        setStorageWarning(
+          "Buy Later is not ready. Retry loading saved tracks first.",
+        );
+        return;
+      }
+      if (!isPurchaseStatus(status)) return;
+      setItems((prev) => {
+        const current = prev.find((item) => item.id === id);
+        if (!current || current.purchaseStatus === status) return prev;
+        return prev.map((item) =>
+          item.id === id ? { ...item, purchaseStatus: status } : item,
+        );
+      });
+    },
+    [restored],
+  );
 
   return {
     items,
@@ -230,6 +263,7 @@ export function useBuyQueue() {
     removeItem,
     clearItems,
     undoRemove,
+    setPurchaseStatus,
     removedCount: removed.length,
     storageWarning,
     retrySave,
