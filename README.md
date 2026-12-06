@@ -4,6 +4,8 @@ Check a Spotify playlist against your rekordbox XML before looking for tracks to
 
 Playlist Shopper is a focused DJ purchase-decision workflow. Paste a public Spotify playlist URL to browse and search stores. Optionally add a rekordbox XML export to check matches before making purchase decisions.
 
+Agent development rules: [AGENTS.md](AGENTS.md). Product behavior stays in this README and `docs/`.
+
 ## What It Does
 
 - Compares a Spotify playlist against a Rekordbox XML library export.
