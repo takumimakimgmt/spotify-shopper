@@ -411,7 +411,9 @@ function PageInner() {
             </button>
           </div>
         )}
-        <SpotifyConnection />
+        <div hidden={analyzer.needsLogin}>
+          <SpotifyConnection onConnection={analyzer.setSpotifyConnected} />
+        </div>
         <div className="space-y-10">
           {reviews.warning && (
             <div role="alert" className="space-y-2 text-sm text-amber-200">
@@ -441,8 +443,29 @@ function PageInner() {
               </button>
             </div>
           )}
+          {analyzer.needsLogin && (
+            <p role="status" className="text-sm">
+              {tr("Your Spotify connection expired. Connect Spotify again.")}{" "}
+              <a className="underline" href="/api/spotify/login">
+                {tr("Reconnect Spotify")}
+              </a>
+            </p>
+          )}
+          {analyzer.retryAt && (
+            <p role="status" className="text-sm text-secondary">
+              {tr("Rate limit reached. Try again after {time}.", {
+                time: new Date(analyzer.retryAt).toLocaleString(),
+              })}
+            </p>
+          )}
           {analyzer.resumableDraft && !analyzer.isProcessing && (
-            <details className="border-b border-white/15 py-2 text-sm">
+            <details
+              open={
+                analyzer.resumableDraft.needsLogin ||
+                !!analyzer.resumableDraft.retryAt
+              }
+              className="border-b border-white/15 py-2 text-sm"
+            >
               <summary className="cursor-pointer py-2">
                 {tr("Saved progress: {count} remaining", {
                   count: analyzer.resumableDraft.pendingUrls.length,
@@ -469,7 +492,11 @@ function PageInner() {
                 .
               </p>
               <div className="mt-3 flex gap-4">
-                <button onClick={analyzer.resumeAnalysis}>
+                <button
+                  disabled={!!analyzer.retryAt || analyzer.needsLogin}
+                  className="disabled:opacity-50"
+                  onClick={analyzer.resumeAnalysis}
+                >
                   {tr("Resume remaining playlists")}
                 </button>
                 <button onClick={analyzer.discardAnalysisDraft}>
@@ -557,6 +584,7 @@ function PageInner() {
                   useSavedRekordboxXml={analyzer.useSavedRekordboxXml}
                   forgetSavedRekordboxXml={analyzer.forgetSavedRekordboxXml}
                   loading={analyzer.loading}
+                  rateLimited={!!analyzer.retryAt}
                   isReanalyzing={analyzer.isReanalyzing}
                   progress={analyzer.progress}
                   phaseLabel={analyzer.phaseLabel}

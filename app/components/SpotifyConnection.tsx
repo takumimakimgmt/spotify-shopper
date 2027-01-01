@@ -2,7 +2,11 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 
-export default function SpotifyConnection() {
+export default function SpotifyConnection({
+  onConnection,
+}: {
+  onConnection?: (connected: boolean) => void;
+}) {
   const { t } = useI18n();
   const [state, setState] = useState<{
     enabled: boolean;
@@ -22,8 +26,10 @@ export default function SpotifyConnection() {
           value &&
           typeof value.enabled === "boolean" &&
           typeof value.connected === "boolean"
-        )
+        ) {
           setState(value);
+          onConnection?.(value.connected);
+        }
       })
       .catch(() => {});
     const url = new URL(window.location.href);
@@ -44,13 +50,14 @@ export default function SpotifyConnection() {
       );
     }
     return () => controller.abort();
-  }, []);
+  }, [onConnection]);
   if (!state?.enabled) return null;
   async function disconnect() {
     setBusy(true);
     try {
       const res = await fetch("/api/spotify/logout", { method: "POST" });
       if (!res.ok) throw new Error();
+      onConnection?.(false);
       setState({ enabled: true, connected: false });
       setMessage(
         "Spotify disconnected. Saved analyses remain on this browser.",
