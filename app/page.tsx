@@ -763,7 +763,25 @@ function PageInner() {
 
 export default function Page() {
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <main className="mx-auto max-w-3xl px-4 py-12">
+          <header className="ps-intro space-y-3 border-b border-white/15 pb-6">
+            <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+              Buy new tracks. Skip the duplicates.
+            </h1>
+            <p className="max-w-2xl text-sm leading-6 text-secondary sm:text-base">
+              Compare a Spotify playlist with your rekordbox XML, then find
+              tracks to buy on Beatport.
+            </p>
+            <p className="text-sm text-secondary">
+              Library matching runs locally in your browser. Enable JavaScript
+              to use Playlist Shopper.
+            </p>
+          </header>
+        </main>
+      }
+    >
       <PageInner />
     </Suspense>
   );

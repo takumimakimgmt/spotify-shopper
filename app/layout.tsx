@@ -21,9 +21,9 @@ export const metadata: Metadata = {
     type: "website",
     url: "/",
     siteName: "Playlist Shopper",
-    title: "Playlist Shopper — Spotify, rekordbox & Beatport",
+    title: "Playlist Shopper — Spotify & rekordbox Track Matcher for DJs",
     description:
-      "Compare Spotify playlists with your rekordbox XML library and find tracks to buy on Beatport. Library matching stays on your device.",
+      "Compare Spotify playlists with your rekordbox XML library, find tracks not in your library export, and search Beatport and Bandcamp. Matching runs locally in your browser.",
     locale: "en_US",
     alternateLocale: ["ja_JP"],
     images: [
@@ -37,9 +37,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Playlist Shopper — Spotify, rekordbox & Beatport",
+    title: "Playlist Shopper — Spotify & rekordbox Track Matcher for DJs",
     description:
-      "Compare your Spotify playlists with rekordbox and find tracks to buy on Beatport.",
+      "Compare Spotify playlists with rekordbox XML and find tracks to research on Beatport and Bandcamp.",
     images: [
       {
         url: "/og/playlist-shopper-v2.jpg",
@@ -47,9 +47,9 @@ export const metadata: Metadata = {
       },
     ],
   },
-  title: "Playlist Shopper — Spotify, rekordbox & Beatport",
+  title: "Playlist Shopper — Spotify & rekordbox Track Matcher for DJs",
   description:
-    "Compare Spotify playlists with your rekordbox XML library and find tracks to buy on Beatport. Library matching stays on your device.",
+    "Compare Spotify playlists with your rekordbox XML library, find tracks not in your library export, and search Beatport and Bandcamp. Matching runs locally in your browser.",
 };
 
 export default function RootLayout({
