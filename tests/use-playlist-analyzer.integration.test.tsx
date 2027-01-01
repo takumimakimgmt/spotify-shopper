@@ -149,6 +149,162 @@ describe("usePlaylistAnalyzer Spotify flow", () => {
     logSpy?.mockRestore();
   });
 
+  test.each([401, 404])(
+    "preserves unfinished playlists through Spotify login after %i",
+    async (status) => {
+      const check = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(Response.json({ connected: false }));
+      try {
+        const urls = [
+          spotifyPlaylistUrl,
+          ...["a", "b"].map(
+            (id) => "https://open.spotify.com/playlist/" + id.repeat(22),
+          ),
+        ];
+        const mount = async () => {
+          await act(async () => {
+            root.render(
+              <Harness onRender={(api) => void (currentApi = api)} />,
+            );
+          });
+        };
+        await mount();
+        act(() => currentApi!.setSpotifyConnected(true));
+        getPlaylistMock
+          .mockResolvedValueOnce(playlistResponse())
+          .mockRejectedValueOnce({
+            status,
+            code:
+              status === 401
+                ? "SPOTIFY_LOGIN_EXPIRED"
+                : "SPOTIFY_PLAYLIST_UNAVAILABLE",
+            retryable: false,
+          })
+          .mockResolvedValue(playlistResponse());
+        await act(async () => {
+          currentApi!.setPlaylistUrlInput(urls.join("\n"));
+          await currentApi!.handleAnalyze({ preventDefault() {} } as FormEvent);
+        });
+        expect(check).toHaveBeenCalledTimes(status === 401 ? 0 : 1);
+        expect(currentApi!.needsLogin).toBe(true);
+        act(() => root.unmount());
+        root = createRoot(container);
+        await mount();
+        expect(currentApi!.multiResults).toHaveLength(1);
+        expect(currentApi!.resumableDraft?.pendingUrls).toEqual(urls.slice(1));
+        await act(async () => {
+          currentApi!.resumeAnalysis();
+        });
+        expect(getPlaylistMock).toHaveBeenCalledTimes(2);
+        act(() => currentApi!.setSpotifyConnected(true));
+        await act(async () => {
+          currentApi!.resumeAnalysis();
+        });
+        expect(getPlaylistMock.mock.calls.map(([arg]) => arg.url)).toEqual([
+          ...urls.slice(0, 2),
+          ...urls.slice(1),
+        ]);
+        expect(currentApi!.resumableDraft).toBeNull();
+      } finally {
+        check.mockRestore();
+      }
+    },
+  );
+
+  test.each([true, false])(
+    "ordinary access denial continues when connected=%s",
+    async (connected) => {
+      const check = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(Response.json({ connected }));
+      try {
+        await act(async () => {
+          root.render(<Harness onRender={(api) => void (currentApi = api)} />);
+        });
+        act(() => currentApi!.setSpotifyConnected(connected));
+        getPlaylistMock
+          .mockRejectedValueOnce({
+            status: 403,
+            code: "SPOTIFY_ACCESS_RESTRICTED",
+            retryable: false,
+          })
+          .mockResolvedValueOnce(playlistResponse());
+        await act(async () => {
+          currentApi!.setPlaylistUrlInput(
+            spotifyPlaylistUrl +
+              "\nhttps://open.spotify.com/playlist/1jKqvXbsroCPdccFmORnPz",
+          );
+          await currentApi!.handleAnalyze({ preventDefault() {} } as FormEvent);
+        });
+        expect(check).toHaveBeenCalledTimes(connected ? 1 : 0);
+        expect(getPlaylistMock).toHaveBeenCalledTimes(2);
+        expect(currentApi!.resumableDraft).toBeNull();
+      } finally {
+        check.mockRestore();
+      }
+    },
+  );
+
+  test("429 pauses the batch across reload and retries only unfinished URLs", async () => {
+    vi.useFakeTimers();
+    try {
+      const urls = [
+        spotifyPlaylistUrl,
+        ...["a", "b"].map(
+          (id) => "https://open.spotify.com/playlist/" + id.repeat(22),
+        ),
+      ];
+      const retryAt = Date.now() + 120000;
+      getPlaylistMock
+        .mockResolvedValueOnce(playlistResponse())
+        .mockRejectedValueOnce({
+          status: 429,
+          code: "SPOTIFY_RATE_LIMITED",
+          retryAt,
+        })
+        .mockResolvedValue(playlistResponse());
+      const mount = async () => {
+        await act(async () => {
+          root.render(<Harness onRender={(api) => void (currentApi = api)} />);
+        });
+      };
+      await mount();
+      await act(async () => {
+        currentApi!.setPlaylistUrlInput(urls.join("\n"));
+        await currentApi!.handleAnalyze({ preventDefault() {} } as FormEvent);
+      });
+      expect(getPlaylistMock).toHaveBeenCalledTimes(2);
+      act(() => root.unmount());
+      root = createRoot(container);
+      await mount();
+      expect(currentApi!.retryAt).toBe(retryAt);
+      expect(currentApi!.resumableDraft?.pendingUrls).toEqual(urls.slice(1));
+      expect(currentApi!.multiResults).toHaveLength(1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(119999);
+        currentApi!.resumeAnalysis();
+        currentApi!.retryFailed();
+        await currentApi!.handleAnalyze({ preventDefault() {} } as FormEvent);
+      });
+      expect(getPlaylistMock).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(currentApi!.retryAt).toBeNull();
+      await act(async () => {
+        currentApi!.retryFailed();
+      });
+      expect(getPlaylistMock.mock.calls.map(([arg]) => arg.url)).toEqual([
+        ...urls.slice(0, 2),
+        ...urls.slice(1),
+      ]);
+      expect(currentApi!.resumableDraft).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("checkpoints completed playlists and resumes only the unfinished work after remount", async () => {
     const secondUrl =
       "https://open.spotify.com/playlist/1jKqvXbsroCPdccFmORnPz";
@@ -215,7 +371,9 @@ describe("usePlaylistAnalyzer Spotify flow", () => {
     });
     expect(currentApi!.storageWarning).toContain("Existing data has been kept");
     expect(localStorage.getItem(STORAGE_RESULTS)).toBe("{corrupt");
-    act(() => currentApi!.clearLocalData());
+    await act(async () => {
+      await currentApi!.clearLocalData();
+    });
     expect(localStorage.getItem(STORAGE_RESULTS)).toBeNull();
   });
 

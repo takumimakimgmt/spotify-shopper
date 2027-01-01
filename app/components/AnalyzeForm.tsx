@@ -28,6 +28,7 @@ export interface AnalyzeFormProps {
   savedRekordboxXmlError?: string | null;
 
   loading: boolean;
+  rateLimited?: boolean;
   isReanalyzing: boolean;
   progress: number;
   phaseLabel?: string | null;
@@ -236,6 +237,7 @@ export default function AnalyzeForm(props: AnalyzeFormProps) {
               <button
                 type="submit"
                 disabled={
+                  props.rateLimited ||
                   props.loading ||
                   props.savedRekordboxXmlBusy ||
                   !!localXmlError ||
@@ -295,6 +297,7 @@ export default function AnalyzeForm(props: AnalyzeFormProps) {
                     <button
                       type="button"
                       className="ps-action-secondary mt-3"
+                      disabled={props.rateLimited}
                       onClick={() => props.retryFailed?.()}
                     >
                       {tr("Retry")}

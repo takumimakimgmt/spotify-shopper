@@ -78,7 +78,7 @@ export async function fetchWithTimeout(
 export async function fetchWithRetry(
   url: string,
   init: RequestInit = {},
-  opts: { retries?: number; timeoutMs?: number } = {},
+  opts: { pauseOn429?: boolean; retries?: number; timeoutMs?: number } = {},
 ): Promise<Response> {
   // Uploads are not automatically repeated: a timed-out server may still be working.
   const safeMethod = ["GET", "HEAD"].includes(
@@ -92,6 +92,7 @@ export async function fetchWithRetry(
       const response = await fetchWithTimeout(url, init, timeoutMs);
       if (
         response.ok ||
+        (opts.pauseOn429 && response.status === 429) ||
         !isRetryableStatus(response.status) ||
         attempt >= retries
       )
@@ -158,7 +159,9 @@ export async function fetchJson<T>(
   schema?: ZodTypeAny,
 ): Promise<T> {
   const url = resolveApiUrl(path);
-  const res = await fetchWithRetry(url, init);
+  const res = await fetchWithRetry(url, init, {
+    pauseOn429: path.split("?")[0] === "/api/playlist",
+  });
   const text = await res.text();
   let raw: unknown = {};
   try {
@@ -167,7 +170,24 @@ export async function fetchJson<T>(
     raw = text;
   }
   if (!res.ok) {
-    throw normalizeApiError({ status: res.status, data: raw });
+    const error = normalizeApiError({ status: res.status, data: raw });
+    if (res.status === 429) {
+      const value = res.headers.get("retry-after")?.trim() ?? "";
+      const now = Date.now();
+      const until = /^\d+$/.test(value)
+        ? now + Number(value) * 1000
+        : Date.parse(value);
+      // If no usable server deadline was supplied, pause briefly before manual retry.
+      throw {
+        ...error,
+        status: 429,
+        retryAt:
+          Number.isFinite(until) && until > now && until <= 8.64e15
+            ? until
+            : now + 60000,
+      };
+    }
+    throw error;
   }
   if (!schema) return raw as T;
   const parsed = schema.safeParse(raw);

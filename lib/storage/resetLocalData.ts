@@ -2,6 +2,7 @@
 
 import { deleteSavedRekordboxXml } from "./savedRekordboxXml";
 
+import { HistoryStore } from "./indexedHistory";
 import { STORAGE_KEYS } from "./keys";
 
 export type ResetScope = "history" | "settings" | "all";
@@ -15,6 +16,7 @@ const SETTINGS_KEYS = [
 export async function resetLocalData(scope: ResetScope): Promise<void> {
   // Wait for the XML transaction before reporting a complete reset.
   if (scope === "all") await deleteSavedRekordboxXml();
+  if (scope !== "settings") await new HistoryStore().clear();
   const keys =
     scope === "history"
       ? HISTORY_KEYS

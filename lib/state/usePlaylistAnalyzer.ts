@@ -36,10 +36,7 @@ function getStringProp(obj: unknown, key: string): string | undefined {
   return typeof v === "string" ? v : undefined;
 }
 
-import {
-  normalizeStoredResults,
-  saveAnalysisHistory,
-} from "../storage/analysisHistory";
+import { HistoryStore, historySignal } from "../storage/indexedHistory";
 export {
   safeJsonParse,
   normalizeStoredResults,
@@ -85,41 +82,6 @@ import { detectSourceFromUrl, sanitizeUrl } from "../utils/playlistUrl";
 
 export const STORAGE_RESULTS = STORAGE_KEYS.history;
 
-const ENABLE_LOCAL_PERSIST = true;
-type StorageLike = {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): boolean;
-  removeItem(key: string): boolean;
-};
-const safeStorage: StorageLike = {
-  getItem: (k) => {
-    if (!ENABLE_LOCAL_PERSIST || typeof window === "undefined") return null;
-    try {
-      return window.localStorage.getItem(k);
-    } catch {
-      return null;
-    }
-  },
-  setItem: (k, v) => {
-    if (!ENABLE_LOCAL_PERSIST || typeof window === "undefined") return false;
-    try {
-      window.localStorage.setItem(k, v);
-      return true;
-    } catch {
-      return false;
-    }
-  },
-  removeItem: (k) => {
-    if (!ENABLE_LOCAL_PERSIST || typeof window === "undefined") return false;
-    try {
-      window.localStorage.removeItem(k);
-      return true;
-    } catch {
-      return false;
-    }
-  },
-};
-
 export { categorizeTrack } from "../domain/libraryMatch";
 
 function mapTracks(rows: PlaylistRow[]): PlaylistRow[] {
@@ -158,12 +120,31 @@ export function usePlaylistAnalyzer() {
   const [resumableDraft, setResumableDraft] = useState<AnalysisDraft | null>(
     null,
   );
+  const [spotifyConnected, setSpotifyConnected] = useState<boolean | null>(
+    null,
+  );
+  const needsLogin = !!resumableDraft?.needsLogin && spotifyConnected !== true;
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (!retryAt) return;
+    let timer: number;
+    const check = () => {
+      const remaining = retryAt - Date.now();
+      if (remaining <= 0) setRetryAt(null);
+      else timer = window.setTimeout(check, Math.min(remaining, 2147483647));
+    };
+    check();
+    return () => window.clearTimeout(timer);
+  }, [retryAt]);
   const resumeRef = useRef<AnalysisDraft | null>(null);
   const draftWritableRef = useRef(false);
 
   useEffect(() => {
     try {
-      setResumableDraft(readAnalysisDraft());
+      const saved = readAnalysisDraft();
+      setResumableDraft(saved);
+      if (saved?.retryAt && saved.retryAt > Date.now())
+        setRetryAt(saved.retryAt);
       draftWritableRef.current = true;
     } catch {
       setStorageWarning(
@@ -222,29 +203,36 @@ export function usePlaylistAnalyzer() {
     }
   };
 
-  // Never overwrite history that could not be read or validated.
+  const [history] = useState(() => new HistoryStore());
+  const generation = useRef(0);
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_RESULTS);
-      if (saved !== null) {
-        const restored = normalizeStoredResults(JSON.parse(saved));
-        if (!restored) throw new Error("Invalid saved history");
+    const id = ++generation.current;
+    let disposed = false;
+    const restore = async () => {
+      try {
+        const loaded = history.load();
+        const restored = Array.isArray(loaded) ? loaded : await loaded;
+        if (disposed || id !== generation.current) return;
         setMultiResults(restored);
+        historyWritableRef.current = true;
+        setStorageHydrated(true);
+      } catch {
+        if (disposed || id !== generation.current) return;
+        setStorageWarning(
+          "Analysis history could not be read. Existing data has been kept. Clear analysis history explicitly to start saving again.",
+        );
       }
-      historyWritableRef.current = true;
-      setStorageHydrated(true);
-    } catch {
-      setStorageWarning(
-        "Analysis history could not be read. Existing data has been kept. Clear analysis history explicitly to start saving again.",
-      );
-    }
+    };
+    void restore();
     const onStorage = (event: StorageEvent) => {
       if (
         event.key !== STORAGE_RESULTS &&
+        event.key !== historySignal &&
         event.key !== STORAGE_KEYS.analysisDraft &&
         event.key !== null
       )
         return;
+      generation.current++;
       historyWritableRef.current = false;
       setStorageHydrated(false);
       abortRef.current?.abort();
@@ -253,8 +241,11 @@ export function usePlaylistAnalyzer() {
       );
     };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
+    return () => {
+      disposed = true;
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [history]);
 
   const [playlistUrlInput, setPlaylistUrlInputState] = useState("");
   const playlistUrlInputRef = useRef("");
@@ -280,15 +271,13 @@ export function usePlaylistAnalyzer() {
       localStorageDebounceRef.current = null;
     }
 
-    if (!multiResults.length) {
-      const removed = safeStorage.removeItem(STORAGE_RESULTS);
-      setStorageWarning(removed ? null : "ローカルデータの削除に失敗しました");
-      return;
-    }
-
-    localStorageDebounceRef.current = setTimeout(() => {
+    const persist = async () => {
+      localStorageDebounceRef.current = null;
+      if (!historyWritableRef.current) return;
       try {
-        saveAnalysisHistory(multiResults);
+        const saving = history.save(multiResults);
+        if (saving) await saving;
+        if (!historyWritableRef.current) return;
         setStorageWarning(null);
       } catch (error) {
         setStorageWarning(
@@ -297,8 +286,9 @@ export function usePlaylistAnalyzer() {
             : "Analysis history could not be saved. Keep this page open and free browser storage.",
         );
       }
-      localStorageDebounceRef.current = null;
-    }, 500);
+    };
+    if (!multiResults.length) void persist();
+    else localStorageDebounceRef.current = setTimeout(persist, 500);
 
     return () => {
       if (localStorageDebounceRef.current) {
@@ -306,7 +296,7 @@ export function usePlaylistAnalyzer() {
         localStorageDebounceRef.current = null;
       }
     };
-  }, [multiResults, storageHydrated]);
+  }, [multiResults, storageHydrated, history]);
 
   // rekordboxファイルと日付をセットで管理する共通関数
   const applyRekordboxFile = (file: File | null) => {
@@ -450,18 +440,25 @@ export function usePlaylistAnalyzer() {
   const reAnalyzeInputRef = useRef<HTMLInputElement | null>(null);
   const localStorageDebounceRef = useRef<NodeJS.Timeout | null>(null);
 
-  const clearLocalData = () => {
+  const clearLocalData = async () => {
     requestIdRef.current += 1;
     abortRef.current?.abort();
     setLoading(false);
     setIsReanalyzing(false);
     setProgressItems([]);
     setPhaseLabel(null);
-    const removed = safeStorage.removeItem(STORAGE_RESULTS);
-    if (removed) {
-      historyWritableRef.current = true;
-      setStorageHydrated(true);
+    generation.current++;
+    historyWritableRef.current = false;
+    setStorageHydrated(false);
+    try {
+      const clearing = history.clear();
+      if (clearing) await clearing;
+    } catch {
+      setStorageWarning("Analysis history could not be removed.");
+      return;
     }
+    historyWritableRef.current = true;
+    setStorageHydrated(true);
     setMultiResults([]);
     setPlaylistUrlInput("");
     hydrateAttemptedRef.current.clear();
@@ -469,9 +466,7 @@ export function usePlaylistAnalyzer() {
       saveAnalysisDraft(null);
       draftWritableRef.current = true;
       setResumableDraft(null);
-      setStorageWarning(
-        removed ? null : "Analysis history could not be removed.",
-      );
+      setStorageWarning(null);
     } catch {
       setStorageWarning("Saved progress could not be removed.");
     }
@@ -632,6 +627,7 @@ export function usePlaylistAnalyzer() {
 
   const handleAnalyze = async (e: FormEvent) => {
     e.preventDefault();
+    if (retryAt && Date.now() < retryAt) return;
     setErrorText(null);
     setErrorMeta(null);
     setPhaseLabel("Preparing");
@@ -711,6 +707,7 @@ export function usePlaylistAnalyzer() {
     let draft: AnalysisDraft = {
       version: 1,
       pendingUrls: urls,
+      wasConnected: spotifyConnected === true || resume?.wasConnected,
       useXml: !!activeRekordboxFile,
       xmlFilename: activeRekordboxFile?.name,
       refresh: resume?.refresh ?? isForceRefresh,
@@ -856,7 +853,14 @@ export function usePlaylistAnalyzer() {
           // Save the completed result before removing it from pending work.
           if (!historyWritableRef.current)
             throw new Error("Saving is paused to protect existing history.");
-          saveAnalysisHistory(checkpointResults);
+          const saving = history.save(checkpointResults);
+          if (saving) await saving;
+          if (
+            requestController.signal.aborted ||
+            localRequestId !== requestIdRef.current ||
+            !historyWritableRef.current
+          )
+            break;
           draft = {
             ...draft,
             pendingUrls: draft.pendingUrls.filter((pending) => pending !== url),
@@ -901,7 +905,43 @@ export function usePlaylistAnalyzer() {
           break;
         }
         hasError = true;
-        const normalized = normalizeApiError(_err);
+        let normalized = normalizeApiError(_err);
+        // The public route can return its original denial once the browser drops
+        // an expired session cookie. Never infer expiry from a denial alone.
+        let sessionUnknown = false;
+        if (
+          draft.wasConnected &&
+          [
+            "SPOTIFY_ACCESS_RESTRICTED",
+            "SPOTIFY_PLAYLIST_RESTRICTED",
+            "SPOTIFY_PLAYLIST_UNAVAILABLE",
+          ].includes(normalized.code ?? "") &&
+          normalized.status !== 429
+        ) {
+          try {
+            const response = await fetch("/api/spotify/session", {
+              cache: "no-store",
+              signal: AbortSignal.any([
+                requestController.signal,
+                AbortSignal.timeout(5000),
+              ]),
+            });
+            const session = response.ok ? await response.json() : null;
+            if (session?.connected === false) {
+              normalized = normalizeApiError({
+                status: 401,
+                code: "SPOTIFY_LOGIN_EXPIRED",
+              });
+            } else if (session?.connected !== true) sessionUnknown = true;
+          } catch {
+            sessionUnknown = true;
+          }
+          if (
+            requestController.signal.aborted ||
+            localRequestId !== requestIdRef.current
+          )
+            break;
+        }
         const progressMessage = normalized.code ?? normalized.message;
         setProgressItems((prev) =>
           prev.map((p) =>
@@ -921,6 +961,42 @@ export function usePlaylistAnalyzer() {
           refresh: isForceRefresh ? 1 : 0,
         });
         setErrorText(normalized.message);
+        if (
+          normalized.status === 429 ||
+          normalized.code === "SPOTIFY_RATE_LIMITED"
+        ) {
+          const now = Date.now();
+          const until =
+            Number.isFinite(_err?.retryAt) && _err.retryAt > now
+              ? _err.retryAt
+              : now + 60000;
+          setRetryAt(until);
+          draft = { ...draft, retryAt: until, updatedAt: now };
+        } else if (
+          sessionUnknown ||
+          normalized.status === 401 ||
+          normalized.code === "SPOTIFY_LOGIN_EXPIRED"
+        ) {
+          const expired = normalized.code === "SPOTIFY_LOGIN_EXPIRED";
+          if (expired) setSpotifyConnected(false);
+          draft = { ...draft, needsLogin: expired, updatedAt: Date.now() };
+        }
+        if (
+          draft.retryAt ||
+          draft.needsLogin ||
+          sessionUnknown ||
+          normalized.status === 401
+        ) {
+          setResumableDraft(draft);
+          try {
+            if (draftWritableRef.current) saveAnalysisDraft(draft);
+          } catch {
+            setStorageWarning(
+              "Progress could not be saved. Keep this page open until the batch finishes.",
+            );
+          }
+          break;
+        }
         if (normalized.retryable === false) {
           draft = {
             ...draft,
@@ -1076,6 +1152,7 @@ export function usePlaylistAnalyzer() {
   };
 
   const retryFailed = () => {
+    if (resumableDraft) return resumeAnalysis();
     const failedUrls = progressItems
       .filter((p) => p.status === "error")
       .map((p) => p.url);
@@ -1086,7 +1163,13 @@ export function usePlaylistAnalyzer() {
   };
 
   const resumeAnalysis = () => {
-    if (isProcessing || !resumableDraft) return;
+    if (
+      needsLogin ||
+      isProcessing ||
+      !resumableDraft ||
+      (retryAt && Date.now() < retryAt)
+    )
+      return;
     resumeRef.current = resumableDraft;
     setPlaylistUrlInput(resumableDraft.pendingUrls.join("\n"));
     void handleAnalyze({ preventDefault: () => {} } as FormEvent);
@@ -1106,6 +1189,9 @@ export function usePlaylistAnalyzer() {
     lastCompleted,
     storageHydrated,
     resumableDraft,
+    needsLogin,
+    setSpotifyConnected,
+    retryAt,
     resumeAnalysis,
     discardAnalysisDraft,
     // data & state
