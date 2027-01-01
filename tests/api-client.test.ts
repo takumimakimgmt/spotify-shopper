@@ -206,14 +206,12 @@ describe("Retry-After", () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date("2030-01-01T00:00:00Z"));
       const { fetchJson } = await import("@/lib/api/client");
-      const fetch = vi
-        .spyOn(globalThis, "fetch")
-        .mockResolvedValue(
-          new Response("busy", {
-            status: 429,
-            headers: { "retry-after": value },
-          }),
-        );
+      const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response("busy", {
+          status: 429,
+          headers: { "retry-after": value },
+        }),
+      );
       await expect(
         fetchJson("/api/playlist?source=spotify"),
       ).rejects.toMatchObject({
