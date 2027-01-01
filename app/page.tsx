@@ -65,7 +65,7 @@ function parseTabQuery(raw: string | null): string | null {
 }
 
 function PageInner() {
-  const { t: tr } = useI18n();
+  const { t: tr, language } = useI18n();
 
   // 未対応URLブロック: 現在はSpotifyプレイリストURLのみ対応
   const [banner, setBanner] = React.useState<null | {
@@ -527,7 +527,11 @@ function PageInner() {
                     )}
                   </p>
                   <Link
-                    href="/guides/buy-tracks-from-spotify-playlist"
+                    href={
+                      language === "ja"
+                        ? "/ja/guides/buy-tracks-from-spotify-playlist"
+                        : "/guides/buy-tracks-from-spotify-playlist"
+                    }
                     className="ps-link"
                   >
                     {tr("Guide to buying tracks from a Spotify playlist")}

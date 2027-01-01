@@ -6,5 +6,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     {
       url: "https://www.playlistshopper.com/guides/buy-tracks-from-spotify-playlist",
     },
+    {
+      url: "https://www.playlistshopper.com/ja/guides/buy-tracks-from-spotify-playlist",
+    },
   ];
 }
