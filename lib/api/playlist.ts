@@ -2,7 +2,7 @@ import { matchInBrowser, readLocalLibrary } from "../rekordbox/browserMatch";
 import type { PlaylistSnapshotV1 } from "../types";
 import type { PlaylistResponse } from "./schema";
 import { PlaylistResponseSchema } from "./responseSchemas";
-import { fetchJson, warmupBackend } from "./client";
+import { fetchJson } from "./client";
 
 export type PlaylistSource = "spotify";
 
@@ -61,11 +61,14 @@ export async function fetchPlaylist(
   if (params.refresh !== undefined)
     search.set("refresh", String(params.refresh));
 
-  await warmupBackend(params.signal);
+  // The playlist GET itself wakes the backend; no separate health request.
+  params.signal?.throwIfAborted();
   return fetchJson<PlaylistResponse>(
     directApi(`/api/playlist?${search.toString()}`),
     { signal: params.signal },
     PlaylistResponseSchema,
+    // Allow the proxy's configurable 120s maximum plus transport overhead.
+    { timeoutMs: 130_000, retryWindowMs: 5_000 },
   );
 }
 

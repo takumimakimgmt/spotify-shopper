@@ -75,10 +75,17 @@ export async function fetchWithTimeout(
   }
 }
 
+type RetryOptions = {
+  pauseOn429?: boolean;
+  retries?: number;
+  timeoutMs?: number;
+  retryWindowMs?: number;
+};
+
 export async function fetchWithRetry(
   url: string,
   init: RequestInit = {},
-  opts: { pauseOn429?: boolean; retries?: number; timeoutMs?: number } = {},
+  opts: RetryOptions = {},
 ): Promise<Response> {
   // Uploads are not automatically repeated: a timed-out server may still be working.
   const safeMethod = ["GET", "HEAD"].includes(
@@ -86,6 +93,10 @@ export async function fetchWithRetry(
   );
   const retries = safeMethod ? (opts.retries ?? 1) : 0;
   const timeoutMs = opts.timeoutMs ?? 30000;
+  const startedAt = Date.now();
+  const canRetry = (waitMs: number) =>
+    opts.retryWindowMs === undefined ||
+    Date.now() - startedAt + Math.max(0, waitMs) <= opts.retryWindowMs;
   for (let attempt = 0; ; attempt++) {
     let waitMs = 400 * 2 ** attempt + Math.floor(Math.random() * 250);
     try {
@@ -106,27 +117,12 @@ export async function fetchWithRetry(
         if (delay > 30000) return response;
         if (Number.isFinite(delay)) waitMs = Math.max(waitMs, delay);
       }
+      if (!canRetry(waitMs)) return response;
     } catch (error) {
-      if (init.signal?.aborted || attempt >= retries) throw error;
+      if (init.signal?.aborted || attempt >= retries || !canRetry(waitMs))
+        throw error;
     }
     await sleep(Math.max(0, waitMs), init.signal);
-  }
-}
-
-let lastWarmupSuccess = 0;
-export async function warmupBackend(signal?: AbortSignal): Promise<void> {
-  if (signal?.aborted) throw signal.reason;
-  if (lastWarmupSuccess && Date.now() - lastWarmupSuccess < 60000) return;
-  try {
-    const response = await fetchWithTimeout(
-      "/api/backend-health",
-      { cache: "no-store", signal },
-      3000,
-    );
-    if (response.ok) lastWarmupSuccess = Date.now();
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    // Warmup is best effort; normal requests retain their own deadlines.
   }
 }
 
@@ -157,9 +153,11 @@ export async function fetchJson<T>(
   path: string,
   init?: RequestInit,
   schema?: ZodTypeAny,
+  opts?: RetryOptions,
 ): Promise<T> {
   const url = resolveApiUrl(path);
   const res = await fetchWithRetry(url, init, {
+    ...opts,
     pauseOn429: path.split("?")[0] === "/api/playlist",
   });
   const text = await res.text();

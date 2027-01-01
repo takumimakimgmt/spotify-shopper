@@ -5,6 +5,7 @@ import { authenticatedPlaylist } from "@/lib/spotify/playlist";
 import { proxyToBackend } from "../_proxy";
 
 export const runtime = "nodejs";
+export const maxDuration = 180;
 
 export async function GET(req: NextRequest) {
   // Public playlists use the same login-free path for every visitor.

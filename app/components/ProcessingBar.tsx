@@ -38,7 +38,9 @@ export default function ProcessingBar({
       </div>
       {isFetchingSpotify ? (
         <div className="text-xs text-muted">
-          {tr("First run can take a few seconds while the server wakes up.")}
+          {tr(
+            "If the server is asleep, the first check can take a minute or longer.",
+          )}
         </div>
       ) : null}
       <div

@@ -50,6 +50,7 @@ describe("XML never enters HTTP requests", () => {
       file,
     });
     expect(response.tracks[0].owned).toBe(false);
+    expect(network).toHaveBeenCalledTimes(1);
     for (const [url, options] of network.mock.calls as unknown as Array<
       [string, RequestInit | undefined]
     >) {

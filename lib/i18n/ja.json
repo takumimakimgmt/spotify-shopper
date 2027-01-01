@@ -135,7 +135,7 @@
   "Fetching Spotify...": "Spotifyから取得中…",
   "Matching rekordbox": "rekordboxの曲を確認中",
   "Working...": "処理中…",
-  "First run can take a few seconds while the server wakes up.": "初回はサーバーの起動に少し時間がかかります。",
+  "If the server is asleep, the first check can take a minute or longer.": "サーバーが休止中の場合、最初のチェックに1分以上かかることがあります。",
   "Queued": "待機中",
   "Loading": "読み込み中",
   "Analyzing": "チェック中",
