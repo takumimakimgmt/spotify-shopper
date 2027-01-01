@@ -108,9 +108,9 @@ export default function BuyTracksFromSpotifyGuide() {
               </h3>
               <p>
                 In rekordbox on your computer, open the File menu and select
-                “Export Collection in xml format.” Save the XML and select it
-                in Playlist Shopper. The export is optional, and the file
-                and matching stay in your browser.
+                “Export Collection in xml format.” Save the XML and select it in
+                Playlist Shopper. The export is optional, and the file and
+                matching stay in your browser.
               </p>
               <p className="mt-2">
                 <a
@@ -126,10 +126,10 @@ export default function BuyTracksFromSpotifyGuide() {
                 Review the tracks and find the right mixes
               </h3>
               <p>
-                Filter to tracks not found in your XML, review uncertain matches,
-                and open the Beatport or Bandcamp search links. Verify the artist,
-                mix or remix, and release before buying. You can save candidates
-                to Buy Later and return to them.
+                Filter to tracks not found in your XML, review uncertain
+                matches, and open the Beatport or Bandcamp search links. Verify
+                the artist, mix or remix, and release before buying. You can
+                save candidates to Buy Later and return to them.
               </p>
             </li>
           </ol>
