@@ -21,6 +21,7 @@ Result workspace
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import React, { useEffect, useRef, Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { usePlaylistAnalyzer } from "../lib/state/usePlaylistAnalyzer";
 import { useFiltersState } from "../lib/state/useFiltersState";
 import { useSelectionState } from "../lib/state/useSelectionState";
@@ -64,7 +65,7 @@ function parseTabQuery(raw: string | null): string | null {
 }
 
 function PageInner() {
-  const { t: tr } = useI18n();
+  const { t: tr, language } = useI18n();
 
   // 未対応URLブロック: 現在はSpotifyプレイリストURLのみ対応
   const [banner, setBanner] = React.useState<null | {
@@ -525,6 +526,16 @@ function PageInner() {
                       "Compare a Spotify playlist with your rekordbox XML, then find tracks to buy on Beatport.",
                     )}
                   </p>
+                  <Link
+                    href={
+                      language === "ja"
+                        ? "/ja/guides/buy-tracks-from-spotify-playlist"
+                        : "/guides/buy-tracks-from-spotify-playlist"
+                    }
+                    className="ps-link"
+                  >
+                    {tr("Guide to buying tracks from a Spotify playlist")}
+                  </Link>
                 </header>
                 <AnalyzeForm
                   playlistUrlInput={analyzer.playlistUrlInput}
@@ -778,6 +789,12 @@ export default function Page() {
               Library matching runs locally in your browser. Enable JavaScript
               to use Playlist Shopper.
             </p>
+            <Link
+              href="/guides/buy-tracks-from-spotify-playlist"
+              className="ps-link"
+            >
+              Guide to buying tracks from a Spotify playlist
+            </Link>
           </header>
         </main>
       }
