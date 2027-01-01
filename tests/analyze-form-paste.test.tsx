@@ -237,7 +237,7 @@ describe("AnalyzeForm", () => {
       container.textContent?.match(/Fetching Spotify\.\.\./g),
     ).toHaveLength(1);
     expect(container.textContent).toContain(
-      "First run can take a few seconds while the server wakes up.",
+      "If the server is asleep, the first check can take a minute or longer.",
     );
     expect(container.textContent).toContain("Working...");
     expect(container.textContent).not.toContain("35%");

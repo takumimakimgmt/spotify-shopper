@@ -17,6 +17,7 @@ const SPOTIFY_PLAYLIST_ID_RE = /^[A-Za-z0-9]{22}$/;
 const SPOTIFY_PLAYLIST_URI_RE = /^spotify:playlist:[A-Za-z0-9]{22}$/;
 const INVALID_SPOTIFY_PLAYLIST_MESSAGE =
   "Enter a Spotify playlist URL, URI, or ID.";
+const DEFAULT_PLAYLIST_GET_TIMEOUT_MS = 85_000;
 const DEFAULT_MAX_PROXY_BODY_BYTES = 4_400_000;
 const DEFAULT_MAX_PROXY_RESPONSE_BYTES = 4_400_000;
 const MAX_RATE_LIMIT_BUCKETS = 10_000;
@@ -57,6 +58,26 @@ function genRequestId(req: NextRequest): string {
     globalThis.crypto?.randomUUID?.() ??
     `${nowMs()}-${Math.random().toString(16).slice(2)}`
   );
+}
+
+// Do not log URLs, headers, bodies, or exception messages. Only correlate UUIDs.
+function logUpstreamOutcome(
+  requestId: string,
+  endpoint: string,
+  status: number,
+  durationMs: number,
+  outcome: "response" | "timeout" | "transport_error",
+) {
+  const entry = {
+    event: "backend_proxy",
+    requestId: /^[a-f0-9-]{36}$/i.test(requestId) ? requestId : undefined,
+    endpoint,
+    status,
+    durationMs,
+    outcome,
+  };
+  if (status >= 500) console.warn(entry);
+  else console.info(entry);
 }
 
 function diag(err: unknown): Record<string, unknown> {
@@ -601,7 +622,9 @@ export async function proxyToBackend(req: NextRequest, endpoint: string) {
   const maxAttempts = boundedIntegerFromEnv("PROXY_MAX_ATTEMPTS", 1, 1, 1);
   const timeoutMs = boundedIntegerFromEnv(
     "PROXY_TIMEOUT_MS",
-    25_000,
+    endpoint === "playlist" && method === "GET"
+      ? DEFAULT_PLAYLIST_GET_TIMEOUT_MS
+      : 25_000,
     1_000,
     120_000,
   );
@@ -621,10 +644,12 @@ export async function proxyToBackend(req: NextRequest, endpoint: string) {
     const forwardAbort = () => ac.abort(req.signal.reason);
     if (req.signal.aborted) forwardAbort();
     else req.signal.addEventListener("abort", forwardAbort, { once: true });
-    const timer = setTimeout(
-      () => ac.abort(new Error("upstream_timeout")),
-      timeoutMs,
-    );
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      if (ac.signal.aborted) return;
+      timedOut = true;
+      ac.abort(new Error("upstream_timeout"));
+    }, timeoutMs);
 
     try {
       const t0 = nowMs();
@@ -671,6 +696,10 @@ export async function proxyToBackend(req: NextRequest, endpoint: string) {
         });
       }
       const bytes = upstreamBody.bytes;
+      const durationMs = nowMs() - startedAt;
+      if (status >= 500 || durationMs >= 10_000) {
+        logUpstreamOutcome(requestId, endpoint, status, durationMs, "response");
+      }
 
       if (status >= 500 && attempt < maxAttempts) continue;
 
@@ -695,13 +724,24 @@ export async function proxyToBackend(req: NextRequest, endpoint: string) {
     } catch (err) {
       if (attempt < maxAttempts) continue;
 
-      return proxyJsonError(502, {
-        error: "proxy_failed",
-        message: "fetch failed",
+      const status = timedOut ? 504 : 502;
+      const durationMs = nowMs() - startedAt;
+      if (!req.signal.aborted) {
+        logUpstreamOutcome(
+          requestId,
+          endpoint,
+          status,
+          durationMs,
+          timedOut ? "timeout" : "transport_error",
+        );
+      }
+      return proxyJsonError(status, {
+        error: timedOut ? "upstream_timeout" : "proxy_failed",
+        message: timedOut ? "upstream request timed out" : "fetch failed",
         requestId,
         endpoint,
         upstreamHost: backend.hostname,
-        durationMs: nowMs() - startedAt,
+        durationMs,
         diagnostics:
           process.env.PROXY_INCLUDE_DIAGNOSTICS === "true"
             ? diag(err)
