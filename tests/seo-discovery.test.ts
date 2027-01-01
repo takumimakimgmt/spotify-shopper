@@ -15,7 +15,12 @@ describe("search discovery", () => {
     expect(config.sitemap).toBe("https://www.playlistshopper.com/sitemap.xml");
   });
 
-  it("lists only the canonical public homepage", () => {
-    expect(sitemap()).toEqual([{ url: "https://www.playlistshopper.com/" }]);
+  it("lists only the canonical public homepage and buying guide", () => {
+    expect(sitemap()).toEqual([
+      { url: "https://www.playlistshopper.com/" },
+      {
+        url: "https://www.playlistshopper.com/guides/buy-tracks-from-spotify-playlist",
+      },
+    ]);
   });
 });
