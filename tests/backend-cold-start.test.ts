@@ -152,3 +152,17 @@ it("keeps the shorter health timeout and distinguishes transport failure", async
     "private error detail",
   );
 });
+
+it("pauses immediately on a playlist rate limit even with the cold-start deadline", async () => {
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response("busy", {
+      status: 429,
+      headers: { "retry-after": "3" },
+    }),
+  );
+  await expect(fetchPlaylist({ url: playlistId })).rejects.toMatchObject({
+    status: 429,
+    retryAt: Date.now() + 3000,
+  });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});

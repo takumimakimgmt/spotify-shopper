@@ -7,6 +7,9 @@ const DraftSchema = z.object({
   useXml: z.boolean(),
   xmlFilename: z.string().optional(),
   refresh: z.boolean(),
+  wasConnected: z.boolean().optional(),
+  needsLogin: z.boolean().optional(),
+  retryAt: z.number().finite().optional(),
   updatedAt: z.number().finite(),
 });
 export type AnalysisDraft = z.infer<typeof DraftSchema>;

@@ -200,6 +200,27 @@ describe("Retry-After", () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
+  test.each(["5", "Tue, 01 Jan 2030 00:00:05 GMT", "invalid"])(
+    "playlist 429 pauses immediately with Retry-After %s",
+    async (value) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2030-01-01T00:00:00Z"));
+      const { fetchJson } = await import("@/lib/api/client");
+      const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response("busy", {
+          status: 429,
+          headers: { "retry-after": value },
+        }),
+      );
+      await expect(
+        fetchJson("/api/playlist?source=spotify"),
+      ).rejects.toMatchObject({
+        status: 429,
+        retryAt: Date.now() + (value === "invalid" ? 60000 : 5000),
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    },
+  );
   test("waits for the server's retry window", async () => {
     vi.useFakeTimers();
     const { fetchWithRetry } = await import("@/lib/api/client");
