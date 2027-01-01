@@ -106,7 +106,7 @@ export const guideCopy: Record<GuideLanguage, GuideCopy> = {
       "Spotifyで見つけた曲をDJ用に購入する手順。rekordboxのライブラリと照合し、重複購入を避けながらBeatportやBandcampで購入候補を探せます。",
     heading: "SpotifyのプレイリストからDJ用の曲を購入する方法",
     introduction:
-      "Spotifyでディギングした曲をDJ用に購入するとき、一曲ずつストアで検索し、すでに持っている曲か確認するのは大変です。まずrekordboxのライブラリとプレイリストを照合して、購入候補を絞りましょう。Spotifyのプレイリスト自体は購入済みの音源ファイルではありません。",
+      "Spotifyでディグった曲をDJ用に購入するとき、一曲ずつストアで検索し、すでに持っている曲か確認するのは大変です。Spotifyのプレイリストをrekordboxのライブラリと照合して、購入候補を絞りましょう。",
     definition:
       "Playlist Shopperは、Spotifyのプレイリストをrekordboxのコレクションと照合し、BeatportやBandcampで購入候補を探すためのブラウザツールです。プレイリストの転送や音源のダウンロードを行うサービスではありません。",
     checkPlaylist: "Spotifyプレイリストをチェックする",
