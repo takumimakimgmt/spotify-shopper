@@ -5,6 +5,7 @@ import {
   latestQueueEvidence,
   queueContext,
 } from "@/lib/domain/buyQueueEvidence";
+import MobileDesktopHandoff from "./components/MobileDesktopHandoff";
 import ResultsFilterBar from "./components/ResultsFilterBar";
 // --- Gate-1 / FE-1: zod boundary validation for query params ---
 const ActiveTabQuerySchema = z.string().trim().min(1);
@@ -353,6 +354,15 @@ function PageInner() {
   return (
     <main className="min-h-screen bg-canvas text-foreground">
       <PlaylistQueryPrefill
+        ready={selection.selectionHydrated}
+        onPrefill={() => {
+          setFormCollapsed(false);
+          const params = new URLSearchParams(searchParams.toString());
+          params.delete("playlist");
+          router.replace(params.size ? `${pathname}?${params}` : pathname, {
+            scroll: false,
+          });
+        }}
         setPlaylistUrlInput={analyzer.setPlaylistUrlInput}
       />
       <div
@@ -687,6 +697,13 @@ function PageInner() {
                   }}
                   handleExportCSV={() =>
                     actions.downloadCsv(vm.displayedTracks, vm.currentResult)
+                  }
+                />
+                <MobileDesktopHandoff
+                  playlistInput=""
+                  activePlaylistId={vm.currentResult.playlist_id}
+                  activePlaylistInput={
+                    vm.currentResult.playlistUrl || activeTab
                   }
                 />
                 {analyzer.savedRekordboxXmlError && (

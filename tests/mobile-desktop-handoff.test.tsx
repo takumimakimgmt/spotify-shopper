@@ -109,7 +109,7 @@ describe("mobile desktop handoff", () => {
       root.render(
         <MobileDesktopHandoff
           handoffInput={handoffInput}
-          playlistInput={`https://open.spotify.com/playlist/${playlistId}`}
+          playlistInput="0jKqvXbsroCPdccFmORnPz"
         />,
       ),
     );
@@ -117,7 +117,7 @@ describe("mobile desktop handoff", () => {
     const copyButton = await clickCopy();
 
     expect(writeText).toHaveBeenCalledWith(
-      `${window.location.origin}?playlist=${encodeURIComponent(handoffInput)}`,
+      `${window.location.origin}?playlist=${playlistId}`,
     );
     expect(copyButton?.textContent).toBe("Copied");
   });
@@ -132,7 +132,7 @@ describe("mobile desktop handoff", () => {
     await clickCopy();
 
     expect(writeText).toHaveBeenCalledWith(
-      `${window.location.origin}?playlist=${encodeURIComponent(playlistInput)}`,
+      `${window.location.origin}?playlist=${playlistId}`,
     );
   });
 
@@ -153,7 +153,7 @@ describe("mobile desktop handoff", () => {
     );
     await clickCopy();
     expect(writeText).toHaveBeenCalledWith(
-      `${window.location.origin}?playlist=${encodeURIComponent(activePlaylistInput)}`,
+      `${window.location.origin}?playlist=${playlistId}`,
     );
   });
 
@@ -171,10 +171,66 @@ describe("mobile desktop handoff", () => {
     const emailLink = Array.from(container.querySelectorAll("a")).find(
       (link) => link.textContent === "Email to myself",
     );
-    const desktopLink = `${window.location.origin}?playlist=${encodeURIComponent(activePlaylistInput)}`;
+    const desktopLink = `${window.location.origin}?playlist=${playlistId}`;
     expect(decodeURIComponent(emailLink?.getAttribute("href") ?? "")).toContain(
       desktopLink,
     );
+  });
+
+  test("opens a received link once after restoring the saved view", async () => {
+    navigation.searchParams.set("playlist", playlistId);
+    const open = vi.fn(),
+      setValue = vi.fn();
+    const render = (ready: boolean) =>
+      act(async () =>
+        root.render(
+          <PlaylistQueryPrefill
+            ready={ready}
+            onPrefill={open}
+            setPlaylistUrlInput={setValue}
+          />,
+        ),
+      );
+    await render(false);
+    expect(setValue).not.toHaveBeenCalled();
+    await render(true);
+    await render(true);
+    expect(setValue).toHaveBeenCalledExactlyOnceWith(playlistId);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    "invalid",
+    `https://open.spotify.com/playlist/${playlistId}?si=a\nhttps://open.spotify.com/playlist/${playlistId}`,
+    `https://open.spotify.com/track/${playlistId}`,
+  ])("does not share a stale result when editing %s", async (value) => {
+    await act(async () =>
+      root.render(
+        <MobileDesktopHandoff
+          playlistInput={value}
+          activePlaylistId={playlistId}
+        />,
+      ),
+    );
+    expect(container.querySelector("aside")).toBeNull();
+  });
+
+  test("allows manual copy on rejection and clears feedback for a different playlist", async () => {
+    mockClipboard().mockRejectedValue(new Error("permission denied"));
+    const render = (id: string) =>
+      act(async () =>
+        root.render(
+          <MobileDesktopHandoff playlistInput="" activePlaylistId={id} />,
+        ),
+      );
+    await render(playlistId);
+    await clickCopy();
+    expect(container.querySelector("input")?.value).toBe(
+      `${window.location.origin}?playlist=${playlistId}`,
+    );
+    await render("0jKqvXbsroCPdccFmORnPz");
+    expect(container.querySelector("input")).toBeNull();
+    expect(container.querySelector("a")?.href).not.toContain(playlistId);
   });
 
   test("renders nothing when every playlist source is missing", async () => {
