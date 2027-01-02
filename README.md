@@ -31,7 +31,7 @@ See [the design system](docs/DESIGN.md) for shared visual rules, component roles
 ## Current MVP Scope
 
 - Spotify playlist input.
-- Rekordbox XML upload.
+- Local rekordbox XML selection.
 - Track ownership matching using the existing frontend/backend ownership logic.
 - Results table with All, Not in XML, Matched / confirmed, Needs review, and Not checked filters.
 - Search and basic sorting by title, artist, or album.
@@ -43,7 +43,7 @@ See [the design system](docs/DESIGN.md) for shared visual rules, component roles
 - Matching depends on playlist metadata and the exported Rekordbox XML.
 - Original XML files up to 50 MiB, 100,000 library entries and 10,000 playlist tracks are checked locally. Reading the XML and matching both run in Web Workers, so a large file does not freeze the page. XML and library metadata are not uploaded.
 - Spotify `duration_ms` is kept only when that track's provider value is a positive whole number of milliseconds. Missing, null, zero, negative, decimal, string, and boolean values omit that track's duration. Nothing is parsed out of a string or filled in from another track. A saved result that has no duration does not gain one when only the XML is checked again. Fetch the Spotify playlist again; a duration can affect the verdict only for tracks Spotify supplied it for. Duration never proves that two recordings are the same or that a track is owned. When both sides have a duration and they differ by more than 2 seconds, the row is "Needs review". An ISRC match is unchanged by duration alone.
-- The browser matcher is rules version 5. The legacy server XML endpoints still use rules version 3 and a 3 MiB upload cap. The page does not call those endpoints. In production the backend requires `BACKEND_PROXY_TOKEN` on `/api/*`. The frontend proxy attaches that token to the upstream request. The browser does not send it.
+- The browser matcher is rules version 5. The retired XML routes (including underscore aliases) return 410 without forwarding the request. Use GET /api/playlist and local comparison. In production the backend requires `BACKEND_PROXY_TOKEN` on `/api/*`. The frontend proxy attaches that token to the upstream request. The browser does not send it.
 - Saved results use browser local storage and may be cleared by the browser. A stored analysis keeps the duration it had when it was saved.
 - Purchase links are best-effort search or store links when available.
 - Only Spotify playlist URLs are supported in the current sharing flow.
@@ -111,7 +111,7 @@ The proxy also recognizes `BACKEND_URL`, `NEXT_PUBLIC_BACKEND_URL`, and `API_BAS
 After deployment:
 
 1. Open the production URL.
-2. Upload a valid Rekordbox XML export.
+2. Select a valid Rekordbox XML export.
 3. Paste a Spotify playlist URL.
 4. Run analysis and confirm progress completes.
 5. Confirm results show `Not in XML` and `Matches XML` counts.
