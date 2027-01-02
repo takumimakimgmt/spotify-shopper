@@ -1,6 +1,7 @@
 "use client";
 import { withPlaylistChanges } from "../domain/playlistChanges";
 import { normalizeMeta, normalizeTracks } from "../api/normalize";
+import { reached } from "@/lib/usage/client";
 import { normalizeApiError, type NormalizedApiError } from "../api/errors";
 
 const INVALID_PLAYLIST_MESSAGE = "Enter a Spotify playlist URL, URI, or ID.";
@@ -842,6 +843,7 @@ export function usePlaylistAnalyzer() {
           });
         };
 
+        reached("start");
         json = await fetchOnce();
         const t3_api_done = performance.now();
 
@@ -905,6 +907,7 @@ export function usePlaylistAnalyzer() {
           ...checkpointResults.filter(([key]) => key !== url),
         ];
         setMultiResults(checkpointResults);
+        if (rows.length) reached("loaded");
         setLastCompleted({ key: url, at: Date.now() });
         try {
           // Save the completed result before removing it from pending work.
@@ -962,6 +965,7 @@ export function usePlaylistAnalyzer() {
           break;
         }
         hasError = true;
+        reached("load_error");
         let normalized = normalizeApiError(_err);
         // The public route can return its original denial once the browser drops
         // an expired session cookie. Never infer expiry from a denial alone.

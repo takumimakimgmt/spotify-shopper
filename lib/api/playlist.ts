@@ -1,3 +1,4 @@
+import { reached } from "@/lib/usage/client";
 import { matchInBrowser, readLocalLibrary } from "../rekordbox/browserMatch";
 import type { PlaylistSnapshotV1 } from "../types";
 import type { PlaylistResponse } from "./schema";
@@ -80,11 +81,18 @@ export async function fetchPlaylistWithRekordbox(
   // Validate locally before requesting Spotify. No XML or library metadata leaves the browser.
   await readLocalLibrary(params.file, params.signal);
   const playlist = await fetchPlaylist(params);
+  reached("xml_start");
   const { matches, meta } = await matchInBrowser(
     playlist.tracks,
     params.file,
     params.signal,
   );
+  if (
+    matches.length === playlist.tracks.length &&
+    matches.length &&
+    !params.signal?.aborted
+  )
+    reached("xml_done");
   return {
     ...playlist,
     tracks: playlist.tracks.map((track, index) => ({
@@ -167,7 +175,14 @@ export async function matchSnapshotWithXml(
     !Array.isArray(snapshot.tracks)
   )
     throw new Error("Invalid playlist snapshot.");
+  reached("xml_start");
   const { matches, meta } = await matchInBrowser(snapshot.tracks, file, signal);
+  if (
+    matches.length === snapshot.tracks.length &&
+    matches.length &&
+    !signal?.aborted
+  )
+    reached("xml_done");
   return {
     ...snapshot,
     tracks: snapshot.tracks.map((track, index) => ({
