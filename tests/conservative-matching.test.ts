@@ -95,3 +95,66 @@ it("requires rechecking old absent results while retaining current rules and raw
   });
   expect(restore(LOCAL_RULES_VERSION).tracks[0].owned).toBe(false);
 });
+
+it.each([
+  ["Signal 01", "Signal 02"],
+  ["Signal [Bootleg]", "Signal"],
+  ["Signal [Alice Flip]", "Signal [Bob Flip]"],
+  ["Signal (feat. Alice)", "Signal (feat. Bob)"],
+  ["Signal - Instrumental", "Signal"],
+  ["Signal - 2024 Remaster", "Signal"],
+])("reviews %s versus %s in both directions", (a, b) => {
+  const pairs = [
+    [a, b],
+    [b, a],
+  ];
+  for (const [title, other] of pairs) {
+    const row = matchLibrary(
+      [{ ...song, title }],
+      [{ ...song, title: other, duration_ms: undefined }],
+    )[0];
+    expect(row.owned).toBeNull();
+    expect(row.library_match.status).toBe("review");
+    expect(row.library_match.matched_title).toBe(other);
+  }
+});
+
+it("checks later candidates and keeps equivalent credits and mixes", () => {
+  const [row] = matchLibrary(
+    [{ ...song, title: "Signal (feat. Alice)" }],
+    [
+      { ...song, title: "Signal (feat. Bob)" },
+      { ...song, title: "Signal [ft. Alice]" },
+    ],
+  );
+  expect(row.owned).toBe(true);
+  expect(row.library_match.matched_title).toBe("Signal [ft. Alice]");
+  const mix = { ...song, title: "Example Song (Original Mix)" };
+  expect(matchLibrary([song], [mix])[0].owned).toBe(true);
+});
+
+it("keeps ISRC matches and user decisions when restoring v5 evidence", () => {
+  const row = { ...song, index: 0, stores: {}, owned: true };
+  const decision = { action: "owned" };
+  const restored = normalizeStoredResults({
+    version: 3,
+    results: [
+      {
+        url: "u",
+        summary: {
+          hasRekordboxData: true,
+          meta: { ownership_rules_version: 5 },
+        },
+        tracks: [
+          { ...row, ownedReason: "exact", reviewDecision: decision },
+          { ...row, ownedReason: "isrc" },
+          { ...row, owned: false },
+        ],
+      },
+    ],
+  })![0][1].tracks;
+  expect(restored[0].reviewDecision).toEqual(decision);
+  expect(restored[0].ownedReason).toBe("outdated_rules");
+  expect(restored[1].owned).toBe(true);
+  expect(restored[2].ownedReason).toBe("outdated_rules");
+});
