@@ -1,3 +1,4 @@
+import { LOCAL_RULES_VERSION } from "@/lib/rekordbox/localMatcher";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { recordingKey } from "@/lib/domain/recordingIdentity";
@@ -21,7 +22,7 @@ const track: PlaylistRow = {
 const context = {
   checkedAt: "2026-11-23T10:00:00.000Z",
   xmlFilename: "collection.xml",
-  rulesVersion: 5,
+  rulesVersion: LOCAL_RULES_VERSION,
   libraryFingerprint: "one",
 };
 const item = {
@@ -37,7 +38,7 @@ it("captures an independent evidence snapshot and handles legacy or malformed ev
   expect(evidence).toMatchObject({
     owned: false,
     xmlFilename: "collection.xml",
-    rulesVersion: 5,
+    rulesVersion: LOCAL_RULES_VERSION,
   });
   evidence.libraryMatch!.reason = "changed";
   expect(JSON.stringify(track)).toBe(original);
@@ -91,7 +92,7 @@ it("asks for a fresh check when a saved verdict used older rules", () => {
           ...item,
           evidence: captureQueueEvidence(track, {
             ...context,
-            rulesVersion: 4,
+            rulesVersion: 5,
           }),
         },
       ]}
@@ -107,7 +108,7 @@ it("selects the latest available result independently of history order", () => {
     ({
       tracks: [{ ...track, owned }],
       meta: {
-        ownership_rules_version: 5,
+        ownership_rules_version: LOCAL_RULES_VERSION,
         rekordbox: { matched_at: at, library_sha256: "one" },
       },
     }) as import("@/lib/types").ResultState;

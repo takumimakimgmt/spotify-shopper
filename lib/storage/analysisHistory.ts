@@ -37,7 +37,8 @@ export function normalizeStoredResults(
         validSnapshot &&
         (s.meta?.ownership_rules_version === 3 ||
           s.meta?.ownership_rules_version === 4 ||
-          s.meta?.ownership_rules_version === 5);
+          s.meta?.ownership_rules_version === 5 ||
+          s.meta?.ownership_rules_version === 6);
       out.push([
         url,
         {
@@ -62,11 +63,11 @@ export function normalizeStoredResults(
             ? (r.tracks as PlaylistRow[]).map((t: PlaylistRow) => ({
                 ...t,
                 ...(trustedOwnership &&
-                s.meta?.ownership_rules_version !== 5 &&
+                s.meta?.ownership_rules_version !== 6 &&
                 (t.owned === false ||
                   (t.owned === true &&
                     t.ownedReason !== "isrc" &&
-                    !t.libraryMatch?.matched_artist?.trim()))
+                    t.libraryMatch?.reason !== "isrc"))
                   ? {
                       owned: null,
                       ownedReason: "outdated_rules",

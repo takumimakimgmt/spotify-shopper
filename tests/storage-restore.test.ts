@@ -1,3 +1,4 @@
+import { LOCAL_RULES_VERSION } from "@/lib/rekordbox/localMatcher";
 import { describe, it, expect } from "vitest";
 import {
   STORAGE_RESULTS,
@@ -132,7 +133,7 @@ describe("ownership snapshot restoration", () => {
             total: 1,
             hasRekordboxData: true,
             rekordboxMeta: { filename: "library.xml" },
-            meta: { ownership_rules_version: 5 },
+            meta: { ownership_rules_version: LOCAL_RULES_VERSION },
           },
         },
       ],
