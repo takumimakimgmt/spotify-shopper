@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { directPlaylist } from "../../lib/spotify/direct";
 import net from "node:net";
 
 type ErrorShape = {
@@ -592,6 +593,14 @@ export async function proxyToBackend(req: NextRequest, endpoint: string) {
     });
   }
 
+  if (endpoint === "playlist" && method === "GET") {
+    const direct = await directPlaylist(
+      incomingUrl.searchParams,
+      req.signal,
+      requestId,
+    );
+    if (direct) return direct;
+  }
   const target = new URL(`/api/${endpoint}`, backend);
   incomingUrl.searchParams.forEach((value, key) =>
     target.searchParams.set(key, value),
