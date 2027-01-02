@@ -1,4 +1,5 @@
 "use client";
+import { uniquePlaylistInputs } from "../utils/desktopHandoff";
 import { withPlaylistChanges } from "../domain/playlistChanges";
 import { normalizeMeta, normalizeTracks } from "../api/normalize";
 import { reached } from "@/lib/usage/client";
@@ -658,14 +659,10 @@ export function usePlaylistAnalyzer() {
 
     const resume = resumeRef.current;
     resumeRef.current = null;
-    const urls = [
-      ...new Set(
-        playlistUrlInputRef.current
-          .split("\n")
-          .map((line) => sanitizeUrl(line))
-          .filter((url) => url.length > 0),
-      ),
-    ];
+    const urls = uniquePlaylistInputs(
+      playlistUrlInputRef.current.split("\n").map(sanitizeUrl).filter(Boolean),
+      multiResults.map(([key]) => key),
+    );
     if (urls.length > 50) {
       setErrorText("Check at most 50 playlists in one batch.");
       return;

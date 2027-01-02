@@ -26,7 +26,7 @@ export function isValidSpotifyPlaylistInput(raw: string): boolean {
   }
 }
 
-function handoffId(input: string): string {
+function playlistInputId(input: string): string {
   if (!isValidSpotifyPlaylistInput(input)) return "";
   const value = input.trim();
   return SPOTIFY_PLAYLIST_ID.test(value)
@@ -37,7 +37,7 @@ function handoffId(input: string): string {
 }
 
 export function buildDesktopHandoffLink(origin: string, input: string): string {
-  const id = handoffId(input);
+  const id = playlistInputId(input);
   return id ? `${origin}?playlist=${id}` : "";
 }
 
@@ -47,9 +47,26 @@ export function resolveHandoffInput(
   input: string,
   keys: readonly string[],
 ): string {
-  const id = handoffId(input);
+  const id = playlistInputId(input);
   if (!id || keys.includes(input)) return input;
-  return keys.find((key) => handoffId(key) === id) ?? input;
+  return keys.find((key) => playlistInputId(key) === id) ?? input;
+}
+
+// Preserve input order and historical keys without merging or deleting saved snapshots.
+export function uniquePlaylistInputs(
+  inputs: readonly string[],
+  savedKeys: readonly string[],
+) {
+  const seen = new Set<string>();
+  const urls: string[] = [];
+  for (const input of inputs) {
+    const id = playlistInputId(input);
+    const key = id ? "id:" + id : "raw:" + input;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    urls.push(id ? resolveHandoffInput(input, savedKeys) : input);
+  }
+  return urls;
 }
 
 export type HandoffPlaylistSources = {

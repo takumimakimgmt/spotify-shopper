@@ -5,6 +5,52 @@ import type { FiltersState } from "@/lib/state/useFiltersState";
 import { libraryCheckState, libraryStateHint } from "@/lib/domain/libraryMatch";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import ResultsSearchTools from "./ResultsSearchTools";
+function SkippedTracks({ result }: { result: ResultState }) {
+  const { t } = useI18n();
+  const {
+    source_track_count: source,
+    skipped_track_count: skipped,
+    skipped_local_count: local,
+    skipped_unavailable_count: unavailable,
+  } = result.meta ?? {};
+  // Use the full playlist, never the current page, search or XML filter.
+  const loaded = result.tracks.length;
+  if (result.errorText || result.total !== loaded) return null;
+  const total =
+    typeof source === "number" && Number.isSafeInteger(source)
+      ? source
+      : typeof skipped === "number" && Number.isSafeInteger(skipped)
+        ? loaded + skipped
+        : loaded;
+  const missing = total - loaded;
+  if (missing <= 0) return null;
+  const breakdown =
+    typeof local === "number" &&
+    typeof unavailable === "number" &&
+    Number.isSafeInteger(local) &&
+    Number.isSafeInteger(unavailable) &&
+    local >= 0 &&
+    unavailable >= 0 &&
+    local + unavailable === missing;
+  return (
+    <p role="status" className="text-sm leading-6 text-amber-200">
+      {t("Loaded {loaded} of {total} Spotify entries. Skipped {missing}.", {
+        loaded,
+        total,
+        missing,
+      })}{" "}
+      {breakdown
+        ? t(
+            "Local files: {local} · Unavailable or unsupported: {unavailable}",
+            { local, unavailable },
+          )
+        : t(
+            "Local files and unavailable or unsupported items cannot be checked.",
+          )}
+    </p>
+  );
+}
+
 export default function ResultsFilterBar({
   browseOnly = false,
   result,
@@ -49,6 +95,7 @@ export default function ResultsFilterBar({
             );
   return (
     <div className="space-y-2 bg-background lg:sticky lg:top-0 lg:z-20">
+      <SkippedTracks result={result} />
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-y border-white/15 bg-surface p-3 lg:items-end">
         {simple ? (
           <p role="status" className="col-span-2 text-sm text-secondary">

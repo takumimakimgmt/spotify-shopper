@@ -584,6 +584,45 @@ describe("usePlaylistAnalyzer Spotify flow", () => {
     },
   );
 
+  test("fetches one playlist per Spotify ID and reuses the saved key across separate submissions", async () => {
+    const id = "0jKqvXbsroCPdccFmORnPz";
+    const url = "https://open.spotify.com/playlist/" + id;
+    const other = id.toLowerCase();
+    getPlaylistMock.mockImplementation(
+      async ({ url: input }: { url: string }) =>
+        playlistResponse({ playlist_id: input === other ? other : id }),
+    );
+    await act(async () =>
+      root.render(<Harness onRender={(api) => void (currentApi = api)} />),
+    );
+    await flush();
+    async function submit(value: string) {
+      act(() => currentApi!.setPlaylistUrlInput(value));
+      await act(async () => {
+        await currentApi!.handleAnalyze({ preventDefault() {} } as FormEvent);
+      });
+      await flush();
+    }
+    await submit(
+      [
+        url,
+        url + "?si=shared",
+        url + "/",
+        "spotify:playlist:" + id,
+        id,
+        other,
+      ].join("\n"),
+    );
+    expect(getPlaylistMock).toHaveBeenCalledTimes(2);
+    expect(currentApi!.progressItems).toHaveLength(2);
+    expect(currentApi!.multiResults.map(([key]) => key)).toEqual([other, url]);
+    await submit(id);
+    expect(getPlaylistMock).toHaveBeenCalledTimes(3);
+    expect(currentApi!.multiResults.map(([key]) => key)).toEqual([url, other]);
+    expect(currentApi!.lastCompleted?.key).toBe(url);
+    expect(currentApi!.resumableDraft).toBeNull();
+  });
+
   test("loads a Spotify playlist and normalizes tracks into multiResults", async () => {
     getPlaylistMock.mockResolvedValue(playlistResponse());
 
