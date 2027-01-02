@@ -84,3 +84,17 @@ it("paginates, retains relinked URLs, caches only complete reads and refreshes",
   expect((await get(true))?.status).toBe(502);
   expect(request).toHaveBeenCalledTimes(6);
 });
+it("keeps v1 export keys and store searches", async () => {
+  const { publicFields } = await import("../lib/spotify/publicFields");
+  const fields = publicFields({
+    title: "A (Mix)",
+    artist: "B, C",
+    album: "D|E",
+    isrc: "xy",
+  });
+  expect(fields.track_key_primary).toBe("isrc:XY");
+  expect(fields.track_key_fallback).toBe("norm:a|b|d／e");
+  expect(fields.links.beatport).toBe(
+    "https://www.beatport.com/search?q=A+%28Mix%29+B%2C+C",
+  );
+});

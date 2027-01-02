@@ -1,3 +1,4 @@
+import { publicFields } from "./publicFields";
 import { z } from "zod";
 import { readTracks, SpotifyReadError } from "./readTracks";
 
@@ -107,7 +108,7 @@ export async function directPlaylist(
       };
     }
     const Authorization = "Bearer " + auth.token;
-    const data = await readTracks(
+    const result = await readTracks(
       id,
       (path) =>
         json("https://api.spotify.com/v1/" + path, {
@@ -115,6 +116,15 @@ export async function directPlaylist(
         }),
       true,
     );
+    const data = {
+      ...result,
+      tracks: result.tracks.map((t) => ({ ...t, ...publicFields(t) })),
+      meta: {
+        ...result.meta,
+        skipped_track_count:
+          result.meta.source_track_count - result.tracks.length,
+      },
+    };
     const body = JSON.stringify(data);
     if (Buffer.byteLength(body) > 4200000)
       throw new SpotifyReadError(422, "SPOTIFY_PLAYLIST_TOO_LARGE");
