@@ -5,11 +5,12 @@ import {
   titleArtistPairs,
   artistIdentity,
   versionSignature,
-  annotationSignature,
+  recordingDetails,
+  reviewTitle,
 } from "./normalizer";
 import { similarity } from "./similarity";
 import type { LibraryMatch } from "../types";
-export const LOCAL_RULES_VERSION = 5;
+export const LOCAL_RULES_VERSION = 6;
 export type LibraryEntry = {
   title: string;
   artist: string;
@@ -89,8 +90,8 @@ export function matchLibraryCore(
               )
             ? "version_mismatch"
             : !equal(
-                  annotationSignature(track.title),
-                  annotationSignature(candidate.title),
+                  recordingDetails(track.title),
+                  recordingDetails(candidate.title),
                 )
               ? "title_annotation_mismatch"
               : requestedDuration &&
@@ -176,14 +177,10 @@ export function matchLibrary(
 ): LocalMatch[] {
   const matches = matchLibraryCore(tracks, library, deadline);
   const byTitle = new Map<string, LibraryEntry[]>();
-  const candidateTitle = (value: string) =>
-    normalizeTitle(value)
-      .replace(/\s+-\s+(?:from\b.*|soundtrack\b.*)$/u, "")
-      .trim();
   for (const entry of library) {
     if (Date.now() > deadline)
       throw new Error("Local matching exceeded its time budget.");
-    const key = candidateTitle(entry.title);
+    const key = reviewTitle(entry.title);
     if (key) {
       const entries = byTitle.get(key) || [];
       entries.push(entry);
@@ -209,7 +206,7 @@ export function matchLibrary(
     }
     if (match.owned !== false) return match;
     const track = tracks[index];
-    const candidates = (byTitle.get(candidateTitle(track.title)) || []).filter(
+    const candidates = (byTitle.get(reviewTitle(track.title)) || []).filter(
       (entry) => {
         if (Date.now() > deadline)
           throw new Error("Local matching exceeded its time budget.");

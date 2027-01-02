@@ -56,7 +56,7 @@ export function artistIdentity(artist: string): string[] {
 export function versionSignature(title: string): string[] {
   const text = dash(casefold(title)).replace(/_/gu, " ").replace(tempo, "");
   const descriptors = [...text.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/gu)].map(
-    (m) => m[1] || m[2],
+    (m) => m[1] ?? m[2],
   );
   descriptors.push(
     ...text
@@ -127,4 +127,41 @@ export function titleArtistPairs(title: string, artist: string): string[] {
       normalizeArtist(embedded[1].trim()),
     );
   return pairs;
+}
+
+// Search keys drop numbers, brackets and featured credits. Check those
+// details before accepting a candidate, without narrowing the search.
+export function recordingDetails(title: string): string[] {
+  const text = dash(casefold(title)).replace(/_/gu, " ").trim();
+  const details = new Set<string>();
+  // Preserve decimal BPM and transition ranges as tempo tags.
+  const number = text.match(tempo)?.[0].trim();
+  if (number && /^\d+$/u.test(number)) details.add("number:" + number);
+  const collect = (value: string) => {
+    const label = ws(value);
+    const guest = label.match(/^(?:feat\.?|ft\.?|featuring)\s+(.+)$/u);
+    if (guest) {
+      for (const name of artistIdentity(guest[1])) details.add("feat:" + name);
+    } else if (label && !versionWords.test(label)) {
+      details.add("note:" + label);
+    }
+  };
+  const plain = text.replace(/\(([^)]*)\)|\[([^\]]*)\]/gu, (_, a, b) => {
+    collect(a ?? b);
+    return "";
+  });
+  const credit = plain.match(/\s+((?:feat\.?|ft\.?|featuring)\s+.+)$/u);
+  if (credit) collect(credit[1]);
+  return [...details].sort();
+}
+
+// Broaden only the review lookup. Never use this key to confirm a match.
+export function reviewTitle(title: string): string {
+  const parts = dash(title).split(/\s+-\s+/u);
+  while (parts.length > 1 && versionWords.test(casefold(parts.at(-1)!))) {
+    parts.pop();
+  }
+  return normalizeTitle(parts.join(" - "))
+    .replace(/\s+-\s+(?:from\b.*|soundtrack\b.*)$/u, "")
+    .trim();
 }
