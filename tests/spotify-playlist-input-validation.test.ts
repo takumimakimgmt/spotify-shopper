@@ -90,14 +90,14 @@ describe("proxyToBackend playlist validation", () => {
     form.set("file", new File(["<DJ_PLAYLISTS />"], "collection.xml"));
 
     const req = new NextRequest(
-      "https://app.example/api/playlist-with-rekordbox-upload",
+      "https://app.example/api/playlist",
       {
         method: "POST",
         body: form,
       },
     );
 
-    const res = await proxyToBackend(req, "playlist-with-rekordbox-upload");
+    const res = await proxyToBackend(req, "playlist");
     const body = await res.json();
 
     expect(res.status).toBe(400);

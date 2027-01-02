@@ -22,7 +22,7 @@ describe("XML never enters HTTP requests", () => {
           library_match: { status: "not_found", reason: "no_match" },
         },
       ],
-      meta: { ownership_rules_version: 4, match_engine: "browser-v1" },
+      meta: { ownership_rules_version: 5, match_engine: "browser-v1" },
     });
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -54,6 +54,9 @@ describe("XML never enters HTTP requests", () => {
     for (const [url, options] of network.mock.calls as unknown as Array<
       [string, RequestInit | undefined]
     >) {
+      expect(url.split("?")[0]).toBe("/api/playlist");
+      expect(decodeURIComponent(url)).not.toContain("private-");
+      expect(options?.method ?? "GET").toBe("GET");
       expect(url).not.toContain("rekordbox");
       expect(url).not.toContain("snapshot");
       expect(options?.body).toBeUndefined();

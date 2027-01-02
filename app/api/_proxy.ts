@@ -22,12 +22,6 @@ const DEFAULT_MAX_PROXY_BODY_BYTES = 4_400_000;
 const DEFAULT_MAX_PROXY_RESPONSE_BYTES = 4_400_000;
 const MAX_RATE_LIMIT_BUCKETS = 10_000;
 const RATE_LIMIT_PRUNE_INTERVAL = 256;
-const PLAYLIST_URL_ENDPOINTS = new Set([
-  "playlist",
-  "playlist-with-rekordbox",
-  "playlist-with-rekordbox-upload",
-]);
-
 const HOP_BY_HOP = new Set([
   "connection",
   "keep-alive",
@@ -325,7 +319,7 @@ async function extractPlaylistUrlFromBody(
 }
 
 function requiresPlaylistUrl(endpoint: string): boolean {
-  return PLAYLIST_URL_ENDPOINTS.has(endpoint.replaceAll("_", "-"));
+  return endpoint === "playlist";
 }
 
 function getClientIp(req: NextRequest): string {
