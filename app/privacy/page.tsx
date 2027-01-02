@@ -15,7 +15,7 @@ const sections = {
   ja: [
     [
       "プレイリストの取得",
-      "Playlist Shopperはこの方針に従って情報を扱います。入力したSpotifyのURLやIDをVercelとRenderで処理し、Spotifyから曲名、アーティスト、アルバム、識別子などを取得して比較と購入候補の整理に使います。公開プレイリストの取得結果はサーバーで最長6時間キャッシュする場合があります。",
+      "Playlist Shopperはこの方針に従って情報を扱います。入力したSpotifyのURLやIDをVercel上で処理し、Spotifyから曲名、アーティスト、アルバム、識別子などを取得して比較と購入候補の整理に使います。公開プレイリストの取得結果は、Vercelのサーバーのメモリ内で取得後60秒間、再利用する場合があります。",
     ],
     [
       "端末に保存する情報",
@@ -40,7 +40,7 @@ const sections = {
   en: [
     [
       "Playlist requests",
-      "Playlist Shopper handles data under this policy. We process Spotify URLs or IDs through Vercel and Render to retrieve track titles, artists, albums and identifiers from Spotify for matching and shopping lists. Public results may be cached on the server for up to six hours.",
+      "Playlist Shopper handles data under this policy. We process Spotify URLs or IDs on Vercel to retrieve track titles, artists, albums and identifiers from Spotify for matching and shopping lists. We may reuse public playlist results from an in-memory cache on Vercel for up to 60 seconds after retrieval.",
     ],
     [
       "Your device",
