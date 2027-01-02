@@ -1,3 +1,4 @@
+import { recordRead } from "@/lib/usage/daily";
 export const dynamic = "force-dynamic";
 import { NextRequest } from "next/server";
 import { readSession } from "@/lib/spotify/session";
@@ -8,6 +9,16 @@ export const runtime = "nodejs";
 export const maxDuration = 180;
 
 export async function GET(req: NextRequest) {
+  const start = performance.now();
+  let response: Response | undefined;
+  try {
+    response = await resolvePlaylist(req);
+    return response;
+  } finally {
+    recordRead(req, response, performance.now() - start);
+  }
+}
+async function resolvePlaylist(req: NextRequest) {
   // Public playlists use the same login-free path for every visitor.
   const response = await publicPlaylist(req);
   if (![400, 403, 404].includes(response.status) || !readSession(req))
