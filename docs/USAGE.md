@@ -12,3 +12,14 @@ node scripts/usage-summary.mjs < messages.txt
 - xml_start と xml_done はローカル照合開始と全曲分の結果受領。XML選択やファイル検証の失敗は含めない。
 - saved は購入候補の追加成功。beatport と bandcamp は保存済みを含むリンク操作。store_after_load は新規取得後に同じページでいずれかのストアを開こうとした場合。別タブのプレイリストも含み、購入・到着の証明にはならない。
 - 操作名以外のデータを追加しない。Vercel Web Analytics のページビューとは別集計。IP 等のホスティングログを突合しない。
+
+## 受信が0件のとき
+
+対象環境のトップページに `#usage-check` を付けて開き、開発者ツールのコンソールで `[usage-check]` を確認する。診断はその画面内だけで、通常の計測以外に通信や保存を行わない。検証操作は集計から除外する。
+
+- `disabled` はプライバシー設定による停止。設定を尊重し、この閲覧を計測対象にしない。
+- `observer active` は起動済み。`queued` は送信待ち。ページを表示して10秒以上待つ。
+- `sending` の後の `HTTP 204` は応答の確認。サーバー側のプライバシー判定でも同じ応答となるため、記録の確定には同じ時間帯の本番ログを確認する。
+- `delivery failed` または `request unavailable` は応答を取得できていない。リクエストログと突き合わせる。保護されたプレビューでは認証Cookieなしのため本番と条件が異なる。
+
+`pnpm exec vitest run tests/usage.test.ts` で、ブラウザ由来のOriginを模擬してクライアントと受信処理の契約を検証できる。本番には送信しない。
