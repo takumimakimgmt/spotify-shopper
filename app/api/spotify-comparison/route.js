@@ -30,7 +30,7 @@ function reader(request=fetch) {
    for(const row of page.items){
     const t=row.item??row.track
     if(row.is_local||!t||t.is_local||t.type!=='track'||!t.id)continue
-    tracks.push({title:t.name,artist:t.artists.map(a=>a.name).join(', '),album:t.album?.name??'',isrc:t.external_ids?.isrc,duration_ms:t.duration_ms,spotify_url:'https://open.spotify.com/track/'+t.id,links:{},owned:null})
+    tracks.push({title:t.name,artist:t.artists.map(a=>a.name).join(', '),album:t.album?.name??'',isrc:t.external_ids?.isrc,duration_ms:t.duration_ms,spotify_url:t.external_urls?.spotify??'',links:{},owned:null})
    }
    offset+=page.items.length
    if(!page.next)break
