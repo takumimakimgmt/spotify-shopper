@@ -76,7 +76,7 @@ export async function fetchWithTimeout(
 }
 
 type RetryOptions = {
-  pauseOn429?: boolean;
+  pauseOnBackpressure?: boolean;
   retries?: number;
   timeoutMs?: number;
   retryWindowMs?: number;
@@ -103,7 +103,10 @@ export async function fetchWithRetry(
       const response = await fetchWithTimeout(url, init, timeoutMs);
       if (
         response.ok ||
-        (opts.pauseOn429 && response.status === 429) ||
+        (opts.pauseOnBackpressure &&
+          (response.status === 429 ||
+            (response.status === 503 &&
+              response.headers.has("retry-after")))) ||
         !isRetryableStatus(response.status) ||
         attempt >= retries
       )
@@ -156,9 +159,10 @@ export async function fetchJson<T>(
   opts?: RetryOptions,
 ): Promise<T> {
   const url = resolveApiUrl(path);
+  const playlist = path.split("?")[0] === "/api/playlist";
   const res = await fetchWithRetry(url, init, {
     ...opts,
-    pauseOn429: path.split("?")[0] === "/api/playlist",
+    pauseOnBackpressure: playlist,
   });
   const text = await res.text();
   let raw: unknown = {};
@@ -169,7 +173,10 @@ export async function fetchJson<T>(
   }
   if (!res.ok) {
     const error = normalizeApiError({ status: res.status, data: raw });
-    if (res.status === 429) {
+    if (
+      res.status === 429 ||
+      (playlist && res.status === 503 && error.retryable)
+    ) {
       const value = res.headers.get("retry-after")?.trim() ?? "";
       const now = Date.now();
       const until = /^\d+$/.test(value)
@@ -178,11 +185,15 @@ export async function fetchJson<T>(
       // If no usable server deadline was supplied, pause briefly before manual retry.
       throw {
         ...error,
-        status: 429,
+        message:
+          res.status === 503
+            ? "The server is temporarily unavailable. Please wait before retrying."
+            : error.message,
+        status: res.status,
         retryAt:
           Number.isFinite(until) && until > now && until <= 8.64e15
             ? until
-            : now + 60000,
+            : now + (res.status === 503 ? 5000 : 60000),
       };
     }
     throw error;
