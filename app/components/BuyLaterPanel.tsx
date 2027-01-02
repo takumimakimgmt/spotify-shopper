@@ -1,5 +1,7 @@
 "use client";
 
+import { beatportTrackingEnabled } from "@/lib/affiliates/beatport";
+
 import { useId, useState } from "react";
 import {
   libraryMatchLabel,
@@ -103,7 +105,9 @@ export default function BuyLaterPanel({
           </p>
           <p className="mb-4 text-sm leading-6 text-secondary">
             {tr(
-              "Beatport links are affiliate links. Availability and the exact version are not verified.",
+              beatportTrackingEnabled()
+                ? "Beatport links are affiliate links. Availability and the exact version are not verified."
+                : "Availability and the exact version are not verified.",
             )}
           </p>
           <ul className="divide-y divide-white/10">

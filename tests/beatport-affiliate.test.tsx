@@ -1,6 +1,6 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   withBeatportAid,
   beatportDestination,
@@ -8,6 +8,10 @@ import {
 import { purchaseLinks, safeStoreUrl } from "@/lib/domain/purchaseLinks";
 import BuyLaterPanel from "@/app/components/BuyLaterPanel";
 import type { PlaylistRow } from "@/lib/types";
+
+beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_BEATPORT_TRACKING", "true");
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -108,6 +112,19 @@ describe("Beatport attribution", () => {
 describe("official Beatport Store deeplinks", () => {
   const official =
     "https://pluginboutique.postaffiliatepro.com/scripts/hfwq3c89wu2?a_aid=693b110f35af1&desturl=https%3A%2F%2Fwww.beatport.com%2Fsearch%3Fq%3DBAKEY%26type%3Dtracks&a_cid=0be88686";
+  it("removes saved attribution by default even when an ID exists", () => {
+    vi.stubEnv("NEXT_PUBLIC_BEATPORT_A_AID", "our-id");
+    for (const flag of [undefined, "false", "1", "TRUE"]) {
+      vi.stubEnv("NEXT_PUBLIC_BEATPORT_TRACKING", flag);
+      expect(withBeatportAid(official)).toBe(
+        "https://www.beatport.com/search?q=BAKEY&type=tracks",
+      );
+      expect(withBeatportAid("https://beatport.com/track/a/1?a_aid=x&a_cid=y&a_bid=z")).toBe(
+        "https://beatport.com/track/a/1",
+      );
+    }
+  });
+
   it("matches the account's official generator output exactly", () => {
     expect(
       withBeatportAid(
