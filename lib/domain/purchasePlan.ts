@@ -5,27 +5,32 @@ import { effectiveOwned } from "./libraryMatch";
 export type PurchasePlanEntry = {
   id: string;
   track: PlaylistRow;
+  source: ResultState;
   playlists: Array<{ url: string; title: string }>;
 };
+export function blockedRecordingIds(results: Array<[string, ResultState]>) {
+  const blocked = new Set<string>();
+  for (const [, result] of results) {
+    for (const track of result.tracks) {
+      if (effectiveOwned(track) !== false) blocked.add(recordingKey(track));
+    }
+  }
+  return blocked;
+}
+
 export function buildPurchasePlan(
   results: Array<[string, ResultState]>,
+  blocked = blockedRecordingIds(results),
 ): PurchasePlanEntry[] {
   const groups = new Map<string, PurchasePlanEntry>();
-  const unresolvedOrOwned = new Set(
-    results.flatMap(([, result]) =>
-      result.tracks
-        .filter((track) => effectiveOwned(track) !== false)
-        .map(recordingKey),
-    ),
-  );
   for (const [url, result] of results) {
     for (const track of result.tracks) {
       if (effectiveOwned(track) !== false) continue;
       const key = recordingKey(track);
-      if (unresolvedOrOwned.has(key)) continue;
+      if (blocked.has(key)) continue;
       let group = groups.get(key);
       if (!group) {
-        group = { id: key, track, playlists: [] };
+        group = { id: key, track, source: result, playlists: [] };
         groups.set(key, group);
       }
       const playlistKey = result.playlist_id || url;

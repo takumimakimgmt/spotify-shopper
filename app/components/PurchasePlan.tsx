@@ -8,16 +8,25 @@ import { getBuyQueueItemId } from "@/lib/state/useBuyQueue";
 
 export default function PurchasePlan({
   results,
+  blocked,
   queuedIds,
   onSave,
 }: {
   results: Array<[string, ResultState]>;
+  blocked?: Set<string>;
   queuedIds: Set<string>;
-  onSave: (track: PlaylistRow, link: { name: string; url: string }) => void;
+  onSave: (
+    track: PlaylistRow,
+    link: { name: string; url: string },
+    source: ResultState,
+  ) => void;
 }) {
   const { t: tr } = useI18n();
 
-  const entries = useMemo(() => buildPurchasePlan(results), [results]);
+  const entries = useMemo(
+    () => buildPurchasePlan(results, blocked),
+    [results, blocked],
+  );
   if (results.length < 2 || !entries.length) return null;
   return (
     <details className="space-y-3 border-b border-white/15 py-2 text-sm">
@@ -40,7 +49,6 @@ export default function PurchasePlan({
         <ul className="mt-3 space-y-4">
           {entries.map((entry) => {
             const link = purchaseLinks(entry.track)[0];
-            const url = link.url;
             const queued = queuedIds.has(getBuyQueueItemId(entry.track));
             return (
               <li key={entry.id} className="border-t border-white/10 pt-3">
@@ -59,14 +67,12 @@ export default function PurchasePlan({
                   )}
                 </p>
                 <div className="mt-2 flex gap-4">
-                  <a href={url} target="_blank" rel="noreferrer">
+                  <a href={link.url} target="_blank" rel="noreferrer">
                     {tr(link.label)}
                   </a>
                   <button
                     disabled={queued}
-                    onClick={() =>
-                      onSave(entry.track, { name: "Beatport", url })
-                    }
+                    onClick={() => onSave(entry.track, link, entry.source)}
                   >
                     {queued ? tr("Saved") : tr("Buy Later")}
                   </button>

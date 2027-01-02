@@ -1,12 +1,16 @@
 import React, { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { buyLaterBatch } from "@/lib/domain/buyLaterBatch";
+import { blockedRecordingIds } from "@/lib/domain/purchasePlan";
+import {
+  buyLaterBatch,
+  buyLaterBatchSummary,
+} from "@/lib/domain/buyLaterBatch";
 import { recordingKey } from "@/lib/domain/recordingIdentity";
 import { useBuyQueue } from "@/lib/state/useBuyQueue";
 import { STORAGE_KEYS } from "@/lib/storage/keys";
 import ResultsTable from "@/app/components/ResultsTable";
-import type { PlaylistRow } from "@/lib/types";
+import type { PlaylistRow, ResultState } from "@/lib/types";
 const tracks: PlaylistRow[] = Array.from({ length: 25 }, (_, index) => ({
   index,
   title: `Song ${index + 1}`,
@@ -158,5 +162,43 @@ it("offers the full filtered count while showing only the current page", async (
   } finally {
     act(() => root.unmount());
     host.remove();
+  }
+});
+
+it("excludes conflicts outside the filter on desktop and mobile", async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const visible = [tracks[0]];
+  const blocked = blockedRecordingIds([
+    ["a", { tracks: visible } as ResultState],
+    ["b", { tracks: [{ ...tracks[0], owned: true }] } as ResultState],
+  ]);
+  const queued = new Set<string>();
+  expect(buyLaterBatch(visible, queued, blocked)).toEqual([]);
+  const summary = buyLaterBatchSummary(visible, queued, blocked);
+  expect(summary).toEqual({ duplicates: 0, saved: 0, excluded: 1 });
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <ResultsTable
+          currentResult={{}}
+          displayedTracks={visible}
+          blocked={blocked}
+          onSaveBatch={vi.fn()}
+          saveBatchCount={0}
+          saveBatchSummary={summary}
+        />,
+      ),
+    );
+    const buttons = [...host.querySelectorAll("button")];
+    expect(buttons.some((b) => b.textContent === "Buy Later")).toBe(false);
+    const add = buttons.find((b) => b.textContent === "Add to Buy Later");
+    expect(add?.disabled).toBe(true);
+    expect(host.textContent).not.toContain("tracks saved");
+    const notices = host.textContent?.match(/Check other playlist results/g);
+    expect(notices).toHaveLength(2);
+  } finally {
+    act(() => root.unmount());
   }
 });

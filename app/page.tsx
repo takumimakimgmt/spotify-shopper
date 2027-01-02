@@ -1,5 +1,9 @@
 "use client";
-import { latestQueueEvidence } from "@/lib/domain/buyQueueEvidence";
+import { blockedRecordingIds } from "@/lib/domain/purchasePlan";
+import {
+  latestQueueEvidence,
+  queueContext,
+} from "@/lib/domain/buyQueueEvidence";
 import ResultsFilterBar from "./components/ResultsFilterBar";
 // --- Gate-1 / FE-1: zod boundary validation for query params ---
 const ActiveTabQuerySchema = z.string().trim().min(1);
@@ -89,12 +93,6 @@ function PageInner() {
     const timer = window.setTimeout(() => setQueueNotice(null), 4000);
     return () => window.clearTimeout(timer);
   }, [queueNotice]);
-  const saveForLater: typeof buyQueue.addTrack = (track, link) => {
-    if (buyQueue.queuedIds.has(getBuyQueueItemId(track))) return false;
-    const added = buyQueue.addTrack(track, link, evidenceContext(track));
-    if (added) setQueueNotice({ title: track.title });
-    return added;
-  };
   const queueButton = () => (
     <button
       type="button"
@@ -180,21 +178,20 @@ function PageInner() {
     lastDefaultFilter.current = defaultFilterKey;
     setCategoryFilter(hasMatchedXml ? "toBuy" : "all");
   }, [defaultFilterKey, hasMatchedXml, setCategoryFilter]);
-  function evidenceContext(track?: import("@/lib/types").PlaylistRow) {
-    const result = track
-      ? vm.multiResults.find(([, r]) =>
-          r.tracks.some(
-            (t) => getBuyQueueItemId(t) === getBuyQueueItemId(track),
-          ),
-        )?.[1]
-      : vm.currentResult;
-    return {
-      checkedAt: result?.meta?.rekordbox?.matched_at,
-      xmlFilename: result?.rekordboxMeta?.filename,
-      rulesVersion: result?.meta?.ownership_rules_version,
-      libraryFingerprint: result?.meta?.rekordbox?.library_sha256,
-    };
-  }
+  const blocked = React.useMemo(
+    () => blockedRecordingIds(vm.multiResults),
+    [vm.multiResults],
+  );
+  const saveForLater = (
+    track: import("@/lib/types").PlaylistRow,
+    link: { name: string; url: string },
+    source = vm.currentResult,
+  ) => {
+    const id = getBuyQueueItemId(track);
+    if (!source || blocked.has(id) || buyQueue.queuedIds.has(id)) return;
+    if (buyQueue.addTrack(track, link, queueContext(source)))
+      setQueueNotice({ title: track.title });
+  };
   const currentQueueEvidence = React.useMemo(
     () => latestQueueEvidence(vm.multiResults, buyQueue.queuedIds),
     [vm.multiResults, buyQueue.queuedIds],
@@ -203,9 +200,14 @@ function PageInner() {
     ...item,
     currentEvidence: currentQueueEvidence.get(item.id),
   }));
-  const saveBatch = buyLaterBatch(vm.displayedTracks, buyQueue.queuedIds);
+  const saveBatch = buyLaterBatch(
+    vm.displayedTracks,
+    buyQueue.queuedIds,
+    blocked,
+  );
   const saveFilteredTracks = () => {
-    const count = buyQueue.addTracks(saveBatch, evidenceContext());
+    if (!vm.currentResult) return;
+    const count = buyQueue.addTracks(saveBatch, queueContext(vm.currentResult));
     if (count > 0) setQueueNotice({ count });
   };
   const TAB_QS_KEY = "t";
@@ -705,6 +707,7 @@ function PageInner() {
                   saveBatchSummary={buyLaterBatchSummary(
                     vm.displayedTracks,
                     buyQueue.queuedIds,
+                    blocked,
                   )}
                   paginationKey={JSON.stringify([
                     selection.activeTab,
@@ -765,11 +768,13 @@ function PageInner() {
                   reviewReady={reviews.ready}
                   currentResult={vm.currentResult}
                   displayedTracks={vm.displayedTracks}
+                  blocked={blocked}
                   queuedTrackIds={buyQueue.queuedIds}
                   onAddToBuyQueue={saveForLater}
                 />
 
                 <PurchasePlan
+                  blocked={blocked}
                   results={vm.multiResults}
                   queuedIds={buyQueue.queuedIds}
                   onSave={saveForLater}
