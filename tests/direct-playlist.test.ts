@@ -4,7 +4,6 @@ const id = "a".repeat(22);
 const request = vi.fn();
 beforeEach(() => {
   vi.resetModules();
-  vi.stubEnv("SPOTIFY_DIRECT_ENABLED", "true");
   vi.stubEnv("SPOTIFY_CLIENT_ID", "test");
   vi.stubEnv("SPOTIFY_CLIENT_SECRET", "test");
   vi.stubGlobal(
@@ -28,8 +27,8 @@ async function get(refresh = false) {
     "request",
   );
 }
-it("leaves disabled requests to Render", async () => {
-  vi.stubEnv("SPOTIFY_DIRECT_ENABLED", "false");
+it("does not fetch without server credentials", async () => {
+  vi.stubEnv("SPOTIFY_CLIENT_SECRET", undefined);
   expect(await get()).toBeNull();
   expect(request).not.toHaveBeenCalled();
 });

@@ -7,32 +7,23 @@ let cache:
   | { id: string; until: number; data: Awaited<ReturnType<typeof readTracks>> }
   | undefined;
 
-export async function directPlaylist(
-  params: URLSearchParams,
-  abort: AbortSignal,
-  requestId: string,
-) {
-  const {
-    SPOTIFY_CLIENT_ID: key,
-    SPOTIFY_CLIENT_SECRET: secret,
-    SPOTIFY_DIRECT_ENABLED: flag,
-  } = process.env;
-  const trial =
-    process.env.VERCEL_ENV === "preview" &&
-    process.env.VERCEL_GIT_COMMIT_REF === "probe/spotify-direct";
-  if (
-    !(flag === undefined ? trial : flag === "true") ||
-    !key ||
-    !secret ||
-    (params.get("source") || "spotify") !== "spotify"
-  )
-    return null;
-  const raw = params.get("url")?.trim() || "";
+export function spotifyPlaylistId(raw: string) {
   const id =
     /^(?:spotify:playlist:)?([a-zA-Z0-9]{22})$/.exec(raw)?.[1] ??
     /^https?:\/\/open\.spotify\.com\/playlist\/([a-zA-Z0-9]{22})\/?(?:[?#].*)?$/i.exec(
       raw,
     )?.[1];
+  return id;
+}
+export async function directPlaylist(
+  params: URLSearchParams,
+  abort: AbortSignal,
+  requestId: string,
+) {
+  const { SPOTIFY_CLIENT_ID: key, SPOTIFY_CLIENT_SECRET: secret } = process.env;
+  if (!key || !secret || (params.get("source") || "spotify") !== "spotify")
+    return null;
+  const id = spotifyPlaylistId(params.get("url")?.trim() || "");
   if (!id) return null;
   const headers = new Headers({
     "Cache-Control": "private, no-store",
