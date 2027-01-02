@@ -294,6 +294,7 @@ function PageInner() {
 
   // === SIDE EFFECTS ===
   const { setFormCollapsed } = selection;
+  const { setSearchQuery, setChangesOnly } = filters;
   const pendingCompletionRef = useRef<typeof analyzer.lastCompleted>(null);
   const seenCompletionRef = useRef<typeof analyzer.lastCompleted>(null);
   useEffect(() => {
@@ -307,6 +308,9 @@ function PageInner() {
     if (!analyzer.loading) {
       pendingCompletionRef.current = null;
       if (analyzer.errorText) return;
+      // Only a completed load should clear the previous view's restrictions.
+      setSearchQuery("");
+      setChangesOnly(false);
       setFormCollapsed(true);
       window.requestAnimationFrame(() => {
         resultsSectionRef.current?.focus({ preventScroll: true });
@@ -318,6 +322,8 @@ function PageInner() {
     analyzer.loading,
     analyzer.errorText,
     setActiveTab,
+    setSearchQuery,
+    setChangesOnly,
     setFormCollapsed,
   ]);
 
@@ -370,9 +376,11 @@ function PageInner() {
         setPlaylistUrlInput={analyzer.setPlaylistUrlInput}
       />
       <div
-        className={`mx-auto max-w-[1200px] px-4 sm:px-6 ${vm.multiResults.length ? "py-5 lg:py-6" : "py-6 lg:py-8"}`}
+        className={`mx-auto max-w-[1200px] px-4 sm:px-6 ${selection.formCollapsed ? "py-3" : "py-6 lg:py-8"}`}
       >
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
+        <header
+          className={`flex flex-wrap items-center justify-between gap-3 border-b border-white/10 ${selection.formCollapsed ? "mb-3 pb-2" : "mb-8 pb-4"}`}
+        >
           <p className="text-sm font-semibold tracking-wide text-secondary">
             Playlist Shopper
           </p>
@@ -535,7 +543,7 @@ function PageInner() {
           )}
           <section>
             {selection.formCollapsed && vm.multiResults.length > 0 ? (
-              <div className="flex items-center justify-between gap-4 border-b border-white/15 pb-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h1 className="break-words text-2xl font-semibold tracking-tight text-foreground">
                     {vm.currentResult?.title ?? tr("Playlist results")}
@@ -635,7 +643,7 @@ function PageInner() {
         {vm.multiResults.length > 0 && selection.formCollapsed && (
           <section
             ref={resultsSectionRef}
-            className="scroll-mt-4 space-y-4 outline-none"
+            className="scroll-mt-4 space-y-2 outline-none"
             id="results-top"
             tabIndex={-1}
             aria-label={tr("Playlist results")}
@@ -648,7 +656,7 @@ function PageInner() {
               onRemoveTab={actions.handleRemoveTab}
             />
             {vm.currentResult && (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {vm.currentResult.errorText && (
                   <div
                     role="alert"
