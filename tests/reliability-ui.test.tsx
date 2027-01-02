@@ -158,7 +158,11 @@ describe("persistent purchase queue and XML actions", () => {
     );
   });
   it("keeps store search visible without per-track save prompts until XML is checked", () => {
-    const unchecked = { ...track, owned: null } as PlaylistRow;
+    const unchecked = {
+      ...track,
+      owned: null,
+      spotifyUrl: "https://open.spotify.com/track/example",
+    } as PlaylistRow;
     const render = (tracks: PlaylistRow[], hasRekordboxData: boolean) => {
       const result = { tracks, hasRekordboxData };
       act(() =>
@@ -177,8 +181,18 @@ describe("persistent purchase queue and XML actions", () => {
     expect(container.textContent).not.toContain("Add XML to save");
     expect(container.textContent).not.toContain("Add to Buy Later");
     expect(container.querySelectorAll("th")).toHaveLength(2);
+    expect(container.textContent).not.toContain("Matching details");
+    expect(
+      container.querySelectorAll(
+        'a[href="https://open.spotify.com/track/example"]',
+      ),
+    ).toHaveLength(2);
+    expect(
+      container.querySelectorAll('button[aria-label="Review Song"]'),
+    ).toHaveLength(0);
     render([unchecked], true);
     expect(container.querySelectorAll("th")).toHaveLength(3);
+    expect(container.textContent).toContain("Matching details");
     render([unchecked, track], false);
     expect(container.textContent).toContain("Add to Buy Later");
     expect(container.querySelectorAll("th")).toHaveLength(3);

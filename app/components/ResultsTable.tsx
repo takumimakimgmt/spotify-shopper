@@ -109,7 +109,7 @@ export default function ResultsTable({
   const pageControls = (position: string) => (
     <nav
       aria-label={tr(position)}
-      className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm text-secondary"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-secondary"
     >
       <div className="flex flex-wrap items-center gap-3">
         {" "}
@@ -160,8 +160,24 @@ export default function ResultsTable({
           </div>
         )}
       </div>
-      <div className="flex items-center gap-2">
-        {position === "Track pages" && (
+      {position === "Track pages" && (
+        <details className="min-w-0 text-xs leading-5 text-secondary open:basis-full">
+          <summary className="cursor-pointer py-2 hover:text-foreground">
+            {tr(
+              beatportTrackingEnabled()
+                ? "Beatport affiliate links (availability and version unverified)"
+                : "Beatport (availability and version unverified)",
+            )}
+          </summary>
+          <p className="mt-2 text-sm leading-6 text-secondary">
+            {tr(
+              "“Search Beatport” opens search results in a new tab. “Beatport track page” opens a product page. Check the version and availability before buying.",
+            )}
+          </p>
+        </details>
+      )}
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
+        {position === "Track pages" && rows.length > 20 && (
           <label className="mr-2 flex items-center gap-2 text-xs text-muted">
             {tr("Per page")}
             <select
@@ -231,7 +247,7 @@ export default function ResultsTable({
     <div
       ref={listRef}
       tabIndex={-1}
-      className="scroll-mt-44 space-y-3 outline-none"
+      className="scroll-mt-44 space-y-1 outline-none"
     >
       {pageControls("Track pages")}
       {!browseOnly &&
@@ -253,20 +269,6 @@ export default function ResultsTable({
             </p>
           </details>
         )}
-      <details className="text-sm leading-6 text-secondary">
-        <summary className="cursor-pointer hover:text-foreground">
-          {tr(
-            beatportTrackingEnabled()
-              ? "Beatport affiliate links (availability and version unverified)"
-              : "Beatport (availability and version unverified)",
-          )}
-        </summary>
-        <p className="mt-2 text-sm leading-6 text-secondary">
-          {tr(
-            "“Search Beatport” opens search results in a new tab. “Beatport track page” opens a product page. Check the version and availability before buying.",
-          )}
-        </p>
-      </details>
       <div className="md:hidden space-y-2">
         {rows.length === 0 ? (
           <div className="rounded-lg border border-white/15 bg-white/5 p-4 text-sm text-secondary text-center">
@@ -282,6 +284,7 @@ export default function ResultsTable({
               onAddToBuyQueue={onAddToBuyQueue}
               onReviewDecision={onReviewDecision}
               reviewReady={reviewReady}
+              browseOnly={browseOnly}
               compactStatus={browseOnly || compactStatus}
             />
           ))
@@ -331,6 +334,32 @@ export default function ResultsTable({
   );
 }
 
+function BrowseIdentity({ track }: { track: PlaylistRow }) {
+  const { t } = useI18n();
+  const identity = <TrackIdentity track={track} />;
+  return (
+    <>
+      {track.spotifyUrl ? (
+        <a
+          href={track.spotifyUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="block rounded hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+          title={t("Open in Spotify (new tab)")}
+        >
+          {identity}
+          <span className="sr-only">{t("Open in Spotify (new tab)")}</span>
+        </a>
+      ) : (
+        identity
+      )}
+      {track.changeStatus && track.changeStatus !== "unchanged" && (
+        <span className="text-sm text-secondary">{t(track.changeStatus)}</span>
+      )}
+    </>
+  );
+}
+
 function DesktopTrackRow({
   browseOnly,
   compactStatus,
@@ -359,25 +388,32 @@ function DesktopTrackRow({
     <>
       <tr className="group border-b border-white/10 transition-colors hover:bg-white/[0.025]">
         <td className="px-3 py-3 align-middle">
-          <TrackIdentity
-            track={track}
-            onInspect={() => setExpanded(!expanded)}
-            expanded={expanded}
-            controls={detailsId}
-          />
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-            {!compactStatus && <LibraryStatus track={track} />}
-            <button
-              type="button"
-              aria-expanded={expanded}
-              aria-controls={detailsId}
-              onClick={() => setExpanded(!expanded)}
-              className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-emerald-300"
-            >
-              <span aria-hidden="true">{expanded ? "−" : "+"}</span>
-              {tr("Matching details")}
-            </button>
-          </div>
+          {browseOnly ? (
+            <BrowseIdentity track={track} />
+          ) : (
+            <>
+              {" "}
+              <TrackIdentity
+                track={track}
+                onInspect={() => setExpanded(!expanded)}
+                expanded={expanded}
+                controls={detailsId}
+              />
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                {!compactStatus && <LibraryStatus track={track} />}
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-controls={detailsId}
+                  onClick={() => setExpanded(!expanded)}
+                  className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-emerald-300"
+                >
+                  <span aria-hidden="true">{expanded ? "−" : "+"}</span>
+                  {tr("Matching details")}
+                </button>
+              </div>
+            </>
+          )}{" "}
         </td>
         <td className="px-3 py-3 align-middle">
           {owned === true ? null : primary ? (
@@ -424,28 +460,31 @@ function DesktopTrackRow({
           </td>
         )}
       </tr>
-      <tr hidden={!expanded} id={detailsId}>
-        <td
-          colSpan={browseOnly ? 2 : 3}
-          className="border-b border-white/10 bg-white/[0.025] px-5 py-5 text-xs text-secondary"
-        >
-          {track.changeStatus && track.changeStatus !== "unchanged" && (
-            <p className="mb-3 text-muted">
-              {tr("Change status")}: {tr(track.changeStatus)}
-            </p>
-          )}
-          <MatchEvidence
-            track={track}
-            onReviewDecision={onReviewDecision}
-            reviewReady={reviewReady}
-          />
-        </td>
-      </tr>
+      {!browseOnly && (
+        <tr hidden={!expanded} id={detailsId}>
+          <td
+            colSpan={3}
+            className="border-b border-white/10 bg-white/[0.025] px-5 py-5 text-xs text-secondary"
+          >
+            {track.changeStatus && track.changeStatus !== "unchanged" && (
+              <p className="mb-3 text-muted">
+                {tr("Change status")}: {tr(track.changeStatus)}
+              </p>
+            )}
+            <MatchEvidence
+              track={track}
+              onReviewDecision={onReviewDecision}
+              reviewReady={reviewReady}
+            />
+          </td>
+        </tr>
+      )}
     </>
   );
 }
 
 function TrackCard({
+  browseOnly,
   compactStatus,
   blocked,
   track,
@@ -454,6 +493,7 @@ function TrackCard({
   onReviewDecision,
   reviewReady,
 }: {
+  browseOnly: boolean;
   blocked?: boolean;
   compactStatus?: boolean;
   onReviewDecision?: ReviewHandler;
@@ -475,23 +515,30 @@ function TrackCard({
 
   return (
     <div className="border-b border-white/15 py-4">
-      <div className="flex flex-col gap-2">
-        <TrackIdentity
-          track={track}
-          onInspect={() => setExpanded(!expanded)}
-          expanded={expanded}
-          controls={detailsId}
-        />
-        {!compactStatus && <LibraryStatus track={track} />}
-      </div>
-      <MatchDetails
-        expanded={expanded}
-        onExpanded={setExpanded}
-        detailsId={detailsId}
-        track={track}
-        onReviewDecision={onReviewDecision}
-        reviewReady={reviewReady}
-      />
+      {browseOnly ? (
+        <BrowseIdentity track={track} />
+      ) : (
+        <>
+          {" "}
+          <div className="flex flex-col gap-2">
+            <TrackIdentity
+              track={track}
+              onInspect={() => setExpanded(!expanded)}
+              expanded={expanded}
+              controls={detailsId}
+            />
+            {!compactStatus && <LibraryStatus track={track} />}
+          </div>
+          <MatchDetails
+            expanded={expanded}
+            onExpanded={setExpanded}
+            detailsId={detailsId}
+            track={track}
+            onReviewDecision={onReviewDecision}
+            reviewReady={reviewReady}
+          />
+        </>
+      )}{" "}
       {isOwned ? null : primary ? (
         <div className="mt-2">
           <StoreLinksInline track={track} />

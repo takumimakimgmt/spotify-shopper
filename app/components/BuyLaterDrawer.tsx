@@ -80,7 +80,7 @@ export default function BuyLaterDrawer({ open, onClose, ...queue }: Props) {
               </p>
               <p className="mx-auto mt-3 max-w-xs text-sm leading-6 text-muted">
                 {t(
-                  "Use Buy Later beside a track to keep it here while you browse.",
+                  "Check a playlist with your rekordbox XML first. Under “Not in XML”, select “Buy Later” beside a track to save it here.",
                 )}
               </p>
             </div>

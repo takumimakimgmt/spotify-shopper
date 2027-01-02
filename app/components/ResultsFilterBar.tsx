@@ -96,9 +96,14 @@ export default function ResultsFilterBar({
   return (
     <div className="space-y-2 bg-background lg:sticky lg:top-0 lg:z-20">
       <SkippedTracks result={result} />
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-y border-white/15 bg-surface p-3 lg:items-end">
+      <div
+        className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-y border-white/15 bg-surface px-3 py-2 lg:items-end ${simple ? "lg:grid-cols-[auto_minmax(0,1fr)_auto]" : ""}`}
+      >
         {simple ? (
-          <p role="status" className="col-span-2 text-sm text-secondary">
+          <p
+            role="status"
+            className="col-span-2 text-sm text-secondary lg:col-span-1 lg:flex lg:min-h-11 lg:items-center"
+          >
             {t("Not checked")} · {result.tracks.length}
           </p>
         ) : (
@@ -131,7 +136,11 @@ export default function ResultsFilterBar({
           </summary>
           <ResultsSearchTools filters={filters} />
         </details>
-        <div className="col-start-2 row-start-2 justify-self-end">{queue}</div>
+        <div
+          className={`col-start-2 row-start-2 justify-self-end ${simple ? "lg:col-start-3 lg:row-start-1" : ""}`}
+        >
+          {queue}
+        </div>
       </div>
       {!simple && (
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

@@ -90,6 +90,8 @@ it("opens an empty list, closes with Escape and restores focus and scrolling", a
   const dialog = host.querySelector("dialog")!;
   expect(dialog.open).toBe(true);
   expect(dialog.textContent).toContain("Your shopping list starts here.");
+  expect(dialog.textContent).toContain("rekordbox XML");
+  expect(dialog.textContent).toContain("Not in XML");
   expect(document.body.style.overflow).toBe("hidden");
   await act(async () =>
     dialog.dispatchEvent(
@@ -120,6 +122,8 @@ it("updates the count, preserves saved links, removes a track and closes on the 
   );
   expect(host.querySelector("#trigger")?.textContent).toContain("0");
   expect(dialog.textContent).toContain("Your shopping list starts here.");
+  expect(dialog.textContent).toContain("rekordbox XML");
+  expect(dialog.textContent).toContain("Not in XML");
   await act(async () => dialog.click());
   expect(dialog.open).toBe(false);
 });

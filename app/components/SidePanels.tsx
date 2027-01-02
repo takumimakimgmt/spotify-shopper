@@ -107,7 +107,7 @@ export function SidePanels({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       <input
         ref={uploadRef}
         type="file"
@@ -119,7 +119,7 @@ export function SidePanels({
       {(!currentResult.hasRekordboxData ||
         currentResult.meta?.ownership_rules_version !==
           LOCAL_RULES_VERSION) && (
-        <div className="flex flex-wrap items-center gap-3 border-l-2 border-accent pl-4">
+        <div className="contents">
           <button
             type="button"
             disabled={
@@ -132,7 +132,7 @@ export function SidePanels({
           >
             {tr(matching ? "Cancel" : "Check with rekordbox XML")}
           </button>
-          <p className="text-sm text-secondary">
+          <p className="min-w-0 flex-[1_1_18rem] text-sm leading-5 text-secondary">
             {tr(
               matching
                 ? "Checking all tracks…"
@@ -154,7 +154,7 @@ export function SidePanels({
           <ErrorAlert title={tr("XML Error")} message={xmlError} />
         </div>
       )}
-      <details className="text-sm text-muted">
+      <details className="min-w-0 text-sm text-muted open:basis-full">
         <summary className="cursor-pointer py-2">
           {tr("Playlist tools and XML")}
         </summary>
