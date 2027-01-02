@@ -16,7 +16,7 @@ it("retires all XML spellings without reading or forwarding data", async () => {
           method,
           body: method === "POST" ? "private-library" : undefined,
         });
-        const response = await Reflect.apply(route[method], undefined, [request]);
+        const response = Reflect.apply(route[method], undefined, [request]);
         expect(response.status).toBe(410);
         expect(response.headers.get("cache-control")).toBe("no-store");
         expect(await response.text()).not.toContain("private-library");

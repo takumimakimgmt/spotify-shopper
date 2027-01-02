@@ -3,7 +3,7 @@ export function retiredXml() {
   return Response.json(
     {
       error: "xml_api_retired",
-      message: "Use Playlist Shopper to compare your XML locally in the browser.",
+      message: "Compare your XML locally in Playlist Shopper.",
     },
     { status: 410, headers: { "Cache-Control": "no-store" } },
   );
