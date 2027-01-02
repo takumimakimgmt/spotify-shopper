@@ -27,7 +27,7 @@ const sections = {
     ],
     [
       "アクセス解析と運用",
-      "利用状況の把握にVercel Web Analyticsを使い、ページ、参照元、端末の種類などを集計します。アクセス解析用の第三者Cookieは使用しません。障害対応や不正利用防止のため、配信事業者がIPアドレスやリクエスト情報を各社の保存方針に従って処理する場合があります。",
+      "利用状況の把握にVercel Web Analyticsを使い、ページ、参照元、端末の種類などを集計します。改善のため、画面表示、読み込みの開始・成功・失敗、XML照合、購入候補への追加、ストアリンクのクリックを操作ごとにページ読み込み当たり1回まで自サイトの短期ログに記録します。操作の集計には曲情報・URL・ファイル名・ユーザーIDを含めません。ブラウザのDo Not TrackまたはGlobal Privacy Controlが有効な場合、この操作記録を停止します。アクセス解析用の第三者Cookieは使用しません。障害対応や不正利用防止のため、配信事業者がIPアドレスやリクエスト情報を各社の保存方針に従って処理する場合があります。",
     ],
     [
       "外部ストア",
@@ -52,7 +52,7 @@ const sections = {
     ],
     [
       "Analytics and operations",
-      "We use Vercel Web Analytics to measure visits, referrals and device types without third-party analytics cookies. Hosting providers may process IP addresses and request logs for troubleshooting and abuse prevention under their own retention policies.",
+      "We use Vercel Web Analytics to measure visits, referrals and device types without third-party analytics cookies. For product improvements, short-lived site logs record workspace views, load attempts, successes and errors, XML matching, saves and store clicks once per action type per page load. These action reports exclude track details, URLs, filenames and user IDs and are disabled for Do Not Track or Global Privacy Control. Hosting providers may process IP addresses and request logs for troubleshooting and abuse prevention under their own retention policies.",
     ],
     [
       "External stores",

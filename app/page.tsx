@@ -1,4 +1,5 @@
 "use client";
+import { observeWorkspace, reached } from "@/lib/usage/client";
 import { blockedRecordingIds } from "@/lib/domain/purchasePlan";
 import {
   latestQueueEvidence,
@@ -78,6 +79,7 @@ function PageInner() {
   }>(null);
 
   // === HOOKS: Direct calls, no composition ===
+  useEffect(observeWorkspace, []);
   const analyzer = usePlaylistAnalyzer();
   const filters = useFiltersState();
   const selection = useSelectionState(null, false);
@@ -189,8 +191,10 @@ function PageInner() {
   ) => {
     const id = getBuyQueueItemId(track);
     if (!source || blocked.has(id) || buyQueue.queuedIds.has(id)) return;
-    if (buyQueue.addTrack(track, link, queueContext(source)))
+    if (buyQueue.addTrack(track, link, queueContext(source))) {
+      reached("saved");
       setQueueNotice({ title: track.title });
+    }
   };
   const currentQueueEvidence = React.useMemo(
     () => latestQueueEvidence(vm.multiResults, buyQueue.queuedIds),
@@ -208,7 +212,10 @@ function PageInner() {
   const saveFilteredTracks = () => {
     if (!vm.currentResult) return;
     const count = buyQueue.addTracks(saveBatch, queueContext(vm.currentResult));
-    if (count > 0) setQueueNotice({ count });
+    if (count > 0) {
+      reached("saved");
+      setQueueNotice({ count });
+    }
   };
   const TAB_QS_KEY = "t";
   // URL(ASCII)を短く安全にクエリ化（base64url）

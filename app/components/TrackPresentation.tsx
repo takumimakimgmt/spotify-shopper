@@ -1,4 +1,5 @@
 "use client";
+import { storeClick } from "@/lib/usage/client";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import { purchaseLinks } from "@/lib/domain/purchaseLinks";
 import type { PlaylistRow } from "@/lib/types";
@@ -94,6 +95,10 @@ export function TrackStoreLinks({
         <a
           key={link.name}
           href={link.url}
+          onClick={() => storeClick(link.name)}
+          onAuxClick={(event) => {
+            if (event.button === 1) storeClick(link.name);
+          }}
           target="_blank"
           rel="noreferrer"
           title={t(
