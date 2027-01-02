@@ -10,7 +10,7 @@ Playlist Shopper is a focused DJ purchase-decision workflow. Paste a public Spot
 - Separates `Not in XML`, `Matches XML`, `Needs review`, and `Not checked`. XML absence is not proof of non-ownership.
 - Opens available Beatport or Bandcamp links for purchase research.
 - Saves purchase candidates to `Buy Later` in the browser.
-- Keeps the workflow local-first in the frontend, with saved analysis snapshots capped in local storage.
+- Keeps the workflow local-first in the frontend, with per-playlist history in IndexedDB.
 
 ## Who This Is For
 
@@ -44,7 +44,7 @@ See [the design system](docs/DESIGN.md) for shared visual rules, component roles
 - Original XML files up to 50 MiB, 100,000 library entries and 10,000 playlist tracks are checked locally. Reading the XML and matching both run in Web Workers, so a large file does not freeze the page. XML and library metadata are not uploaded.
 - Spotify `duration_ms` is kept only when that track's provider value is a positive whole number of milliseconds. Missing, null, zero, negative, decimal, string, and boolean values omit that track's duration. Nothing is parsed out of a string or filled in from another track. A saved result that has no duration does not gain one when only the XML is checked again. Fetch the Spotify playlist again; a duration can affect the verdict only for tracks Spotify supplied it for. Duration never proves that two recordings are the same or that a track is owned. When both sides have a duration and they differ by more than 2 seconds, the row is "Needs review". An ISRC match is unchanged by duration alone.
 - The browser matcher is rules version 6. Numeric endings, title annotations and featured credits are checked before confirming a title match. Recheck older automatic results with your XML. The retired XML routes (including underscore aliases) return 410 without forwarding the request. Use GET /api/playlist and local comparison. In production the backend requires `BACKEND_PROXY_TOKEN` on `/api/*`. The frontend proxy attaches that token to the upstream request. The browser does not send it.
-- Saved results use browser local storage and may be cleared by the browser. A stored analysis keeps the duration it had when it was saved.
+- Saved results use browser storage and may be cleared by the browser. A stored analysis keeps the duration it had when it was saved.
 - Purchase links are best-effort search or store links when available.
 - Only Spotify playlist URLs are supported in the current sharing flow.
 
@@ -124,7 +124,7 @@ After deployment:
 ## Notes
 
 - Analyzer state stores only core domain data and progress.
-- Local storage persists full analysis snapshots with a 2 MiB cap. `Clear analysis history` keeps saved XML and Buy Later; their removal controls are separate.
+- IndexedDB stores full analysis snapshots subject to browser quota. Only the localStorage fallback (when IndexedDB is unavailable) has a 2 MiB snapshot cap. `Clear analysis history` keeps saved XML and Buy Later; their removal controls are separate.
 - URL utilities live in `lib/utils/playlistUrl.ts`.
 - CSV injection mitigation lives in `lib/utils/csvSanitize.ts`.
 - See `docs/DISTRIBUTION.md` for packaging with `git archive`.

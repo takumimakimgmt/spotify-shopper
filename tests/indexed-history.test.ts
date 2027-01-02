@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { HistoryStore } from "@/lib/storage/indexedHistory";
+import { HistoryStore, historySignal } from "@/lib/storage/indexedHistory";
 import { STORAGE_KEYS } from "@/lib/storage/keys";
 import { serializeAnalysisHistory } from "@/lib/storage/analysisHistory";
 import type { ResultState } from "@/lib/types";
@@ -61,8 +61,8 @@ function database() {
   });
   return {
     writes,
-    failCommit() {
-      fail = true;
+    failCommit(value = true) {
+      fail = value;
     },
   };
 }
@@ -136,4 +136,46 @@ it("orders pending saves before a reset and preserves a later fresh save", async
   expect((await new HistoryStore().load()).map(([url]) => url)).toEqual([
     "fresh",
   ]);
+});
+
+it("keeps committed history usable if the tab signal exceeds quota", async () => {
+  database();
+  localStorage.setItem(
+    STORAGE_KEYS.history,
+    serializeAnalysisHistory([entry("old")]),
+  );
+  const original = Storage.prototype.setItem;
+  function write(this: Storage, key: string, value: string) {
+    if (key === historySignal) {
+      throw new DOMException("Full", "QuotaExceededError");
+    }
+    original.call(this, key, value);
+  }
+  const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(write);
+  try {
+    const tab = new HistoryStore();
+    const old = await tab.load();
+    expect(old[0][0]).toBe("old");
+    await tab.save([entry("new"), ...old]);
+    const other = new HistoryStore();
+    expect((await other.load()).map(([url]) => url)).toEqual(["new", "old"]);
+    await other.clear();
+    expect(await new HistoryStore().load()).toEqual([]);
+    await expect(tab.save([entry("stale")])).rejects.toThrow();
+    expect(spy).toHaveBeenCalledWith(historySignal, expect.any(String));
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+it("still rejects failed history commits and retains the last save", async () => {
+  const db = database();
+  const tab = new HistoryStore();
+  await tab.load();
+  await tab.save([entry("kept")]);
+  db.failCommit();
+  await expect(tab.save([entry("lost")])).rejects.toThrow();
+  db.failCommit(false);
+  const restored = await new HistoryStore().load();
+  expect(restored.map(([url]) => url)).toEqual(["kept"]);
 });
