@@ -1,4 +1,5 @@
 "use client";
+import { storeClick } from "@/lib/usage/client";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import { useMemo } from "react";
 import type { PlaylistRow, ResultState } from "@/lib/types";
@@ -67,7 +68,15 @@ export default function PurchasePlan({
                   )}
                 </p>
                 <div className="mt-2 flex gap-4">
-                  <a href={link.url} target="_blank" rel="noreferrer">
+                  <a
+                    href={link.url}
+                    onClick={() => storeClick(link.name)}
+                    onAuxClick={(event) => {
+                      if (event.button === 1) storeClick(link.name);
+                    }}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
                     {tr(link.label)}
                   </a>
                   <button

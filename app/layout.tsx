@@ -2,7 +2,7 @@ import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { Analytics } from "@vercel/analytics/react";
+import PageAnalytics from "./components/PageAnalytics";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -63,7 +63,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <LanguageProvider>{children}</LanguageProvider>
-        <Analytics />
+        <PageAnalytics />
       </body>
     </html>
   );
