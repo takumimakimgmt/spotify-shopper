@@ -7,6 +7,7 @@ import ErrorAlert from "./ErrorAlert";
 import type { ProgressItem } from "./ProgressList";
 import type { SavedRekordboxXmlMeta } from "@/lib/storage/savedRekordboxXml";
 import MobileDesktopHandoff from "./MobileDesktopHandoff";
+import { sanitizeUrl } from "@/lib/utils/playlistUrl";
 import { MAX_XML_BYTES } from "@/lib/constants";
 
 type ErrorMeta = {
@@ -115,7 +116,14 @@ export default function AnalyzeForm(props: AnalyzeFormProps) {
     props.errorMeta,
     messageFromMeta,
   ]);
+  const lines = props.playlistUrlInput.split("\n");
+  const wrongLink = lines.findIndex((line) =>
+    /^(?:spotify:(?:album|track|artist):|https?:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:track|album|artist)\/)/i.test(
+      sanitizeUrl(line),
+    ),
+  );
   const visiblePlaylistError = props.playlistUrlError || playlistUrlError;
+  const hasInputError = Boolean(visiblePlaylistError) || wrongLink >= 0;
   const visibleXmlError = localXmlError || props.savedRekordboxXmlError;
   const hasVisibleError = Boolean(
     props.errorText && !visiblePlaylistError && !visibleXmlError,
@@ -192,20 +200,23 @@ export default function AnalyzeForm(props: AnalyzeFormProps) {
                   ref={playlistInputRef}
                   value={props.playlistUrlInput}
                   onChange={(e) => props.setPlaylistUrlInput(e.target.value)}
-                  rows={1}
+                  rows={Math.min(5, lines.length)}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   placeholder={tr("Paste Spotify playlist URL")}
-                  aria-invalid={visiblePlaylistError ? true : undefined}
+                  aria-invalid={hasInputError ? true : undefined}
                   aria-describedby={
-                    visiblePlaylistError ? "playlist-url-error" : undefined
+                    hasInputError ? "playlist-url-error" : "playlist-link-help"
                   }
                   className={`min-h-14 w-full resize-none rounded-lg border bg-transparent px-4 py-3 text-sm font-medium text-slate-100 outline-none placeholder:text-muted ${
-                    visiblePlaylistError
+                    hasInputError
                       ? "border-rose-400"
                       : "border-[var(--control-border)] focus:border-accent"
                   }`}
                 />
               </div>
-              {visiblePlaylistError ? (
+              {hasInputError ? (
                 <div
                   id="playlist-url-error"
                   role="alert"
@@ -214,13 +225,56 @@ export default function AnalyzeForm(props: AnalyzeFormProps) {
                   <div className="font-semibold">
                     {tr("Invalid playlist input")}
                   </div>
-                  <div>{tr(visiblePlaylistError)}</div>
+                  {wrongLink >= 0 && (
+                    <p>
+                      {tr(
+                        "Line {line} links to a track, album or artist. Paste a playlist link here.",
+                        { line: wrongLink + 1 },
+                      )}
+                    </p>
+                  )}
+                  {visiblePlaylistError && (
+                    <div>{tr(visiblePlaylistError)}</div>
+                  )}
                 </div>
               ) : null}
             </div>
-            <p className="mt-3 text-xs text-muted">
-              {tr("Public playlists · No Spotify login needed")}
+            <p
+              id="playlist-link-help"
+              className="mt-2 text-sm leading-5 text-secondary"
+            >
+              {tr(
+                "In Spotify, open a playlist and choose … → Share → Copy link to playlist.",
+              )}
             </p>
+            <p className="mt-2 text-xs text-muted">
+              {tr("No Spotify login needed · One playlist per line, up to 50")}
+            </p>
+
+            <div className="space-y-3 pt-4">
+              <button
+                type="submit"
+                disabled={
+                  props.rateLimited ||
+                  props.loading ||
+                  props.savedRekordboxXmlBusy ||
+                  wrongLink >= 0 ||
+                  !!localXmlError ||
+                  !props.playlistUrlInput.trim()
+                }
+                aria-describedby="analysis-help"
+                className="ps-action-primary min-h-12 w-full"
+              >
+                {hasXml ? tr("Match against XML") : tr("Browse playlist")}
+              </button>
+              <p id="analysis-help" className="text-sm leading-6 text-muted">
+                {hasXml
+                  ? tr(
+                      "See which tracks are missing from the selected XML export.",
+                    )
+                  : tr("No XML? You can add it after opening the playlist.")}
+              </p>
+            </div>
             <details className="mt-2 text-xs text-muted">
               <summary className="cursor-pointer py-2">
                 {tr(
@@ -233,29 +287,6 @@ export default function AnalyzeForm(props: AnalyzeFormProps) {
                 )}
               </p>
             </details>
-            <div className="space-y-3 pt-4">
-              <button
-                type="submit"
-                disabled={
-                  props.rateLimited ||
-                  props.loading ||
-                  props.savedRekordboxXmlBusy ||
-                  !!localXmlError ||
-                  !props.playlistUrlInput.trim()
-                }
-                aria-describedby="analysis-help"
-                className="ps-action-primary min-h-12 w-full"
-              >
-                {hasXml ? tr("Match against XML") : tr("Browse playlist")}
-              </button>
-              <p id="analysis-help" className="text-sm leading-6 text-muted">
-                {hasXml
-                  ? tr(
-                      "Compare this playlist with your selected XML to find tracks missing from your library.",
-                    )
-                  : tr("No XML? You can add it after opening the playlist.")}
-              </p>
-            </div>
             {props.loading ? (
               <div className="mx-auto max-w-3xl space-y-3 pt-2">
                 {props.cancelAnalyze && (

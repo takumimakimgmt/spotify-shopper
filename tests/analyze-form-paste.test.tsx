@@ -75,6 +75,47 @@ describe("AnalyzeForm", () => {
     });
   }
 
+  test.each(["album", "track", "artist"])(
+    "flags a %s on the right line and recovers without submission",
+    async (kind) => {
+      const url = "https://open.spotify.com/playlist/588N4Kt4446o660ARpswUD";
+      await renderForm(
+        makeProps({
+          playlistUrlInput: [url, "", url.replace("playlist", kind)].join("\n"),
+        }),
+      );
+      const field = container.querySelector("textarea")!;
+      expect(field.rows).toBe(3);
+      expect(field.getAttribute("aria-invalid")).toBe("true");
+      expect(
+        container.querySelector("#playlist-url-error")?.textContent,
+      ).toContain("Line 3");
+      expect(textButton(container, "Browse playlist").disabled).toBe(true);
+      await renderForm(makeProps({ playlistUrlInput: url }));
+      expect(field.rows).toBe(1);
+      expect(field.getAttribute("aria-describedby")).toBe("playlist-link-help");
+      expect(container.querySelector("#playlist-url-error")).toBeNull();
+      expect(textButton(container, "Browse playlist").disabled).toBe(false);
+    },
+  );
+  test("keeps long lists compact and places the primary action before troubleshooting", async () => {
+    await renderForm(
+      makeProps({
+        playlistUrlInput: Array(10)
+          .fill("spotify:playlist:588N4Kt4446o660ARpswUD")
+          .join("\n"),
+      }),
+    );
+    expect(container.querySelector("textarea")?.rows).toBe(5);
+    expect(
+      container.querySelector("#playlist-link-help")?.textContent,
+    ).toContain("Share");
+    expect(
+      textButton(container, "Browse playlist").compareDocumentPosition(
+        container.querySelector("details")!,
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
   test("keeps the primary action beside the playlist input and marks XML optional", async () => {
     await renderForm(makeProps());
 
