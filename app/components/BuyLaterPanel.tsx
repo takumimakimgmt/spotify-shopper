@@ -7,6 +7,12 @@ import {
 } from "@/lib/domain/libraryMatch";
 import { LOCAL_RULES_VERSION } from "@/lib/rekordbox/localMatcher";
 import type { QueueEvidence } from "@/lib/domain/buyQueueEvidence";
+import {
+  countPurchaseStatuses,
+  isPurchaseStatus,
+  purchaseStatusOf,
+  type PurchaseStatus,
+} from "@/lib/domain/purchaseStatus";
 import type { PlaylistRow } from "@/lib/types";
 import RecordingComparison from "./RecordingComparison";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
@@ -27,11 +33,20 @@ type QuietBuyLaterItem = {
   buyStore: string;
   evidence?: QueueEvidence;
   currentEvidence?: QueueEvidence;
+  purchaseStatus?: PurchaseStatus;
 };
+
+const STATUS_FILTERS = [
+  ["all", "All"],
+  ["planned", "Planned purchase"],
+  ["purchased", "Purchased"],
+  ["held", "On hold"],
+] as const;
 
 export default function BuyLaterPanel({
   items,
   onRemove,
+  onSetPurchaseStatus,
   onClear,
   onUndoRemove,
   removedCount = 0,
@@ -41,6 +56,7 @@ export default function BuyLaterPanel({
 }: {
   items: QuietBuyLaterItem[];
   onRemove: (id: string) => void;
+  onSetPurchaseStatus?: (id: string, status: PurchaseStatus) => void;
   onClear?: () => void;
   onUndoRemove?: () => void;
   removedCount?: number;
@@ -49,7 +65,15 @@ export default function BuyLaterPanel({
   showHeading?: boolean;
 }) {
   const { t: tr } = useI18n();
+  const [statusFilter, setStatusFilter] = useState<"all" | PurchaseStatus>(
+    "all",
+  );
   if (items.length === 0 && !storageWarning && !removedCount) return null;
+  const counts = countPurchaseStatuses(items);
+  const visible =
+    statusFilter === "all"
+      ? items
+      : items.filter((item) => purchaseStatusOf(item) === statusFilter);
   return (
     <section className="text-sm text-secondary">
       {showHeading && (
@@ -106,11 +130,47 @@ export default function BuyLaterPanel({
               "Beatport links are affiliate links. Availability and the exact version are not verified.",
             )}
           </p>
-          <ul className="divide-y divide-white/10">
-            {items.map((item) => (
-              <SavedTrackRow key={item.id} item={item} onRemove={onRemove} />
-            ))}
-          </ul>
+          <div
+            role="group"
+            aria-label={tr("Purchase status")}
+            className="mb-4 flex flex-wrap gap-2"
+          >
+            {STATUS_FILTERS.map(([value, label]) => {
+              const count = value === "all" ? items.length : counts[value];
+              const pressed = statusFilter === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={pressed}
+                  onClick={() => setStatusFilter(value)}
+                  className={`min-h-11 rounded-lg border px-3 py-2 text-sm ${
+                    pressed
+                      ? "border-accent/50 bg-accent/10 text-foreground"
+                      : "border-white/15 text-secondary hover:border-white/30 hover:text-foreground"
+                  }`}
+                >
+                  {tr(label)} <span className="text-emerald-300">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+          {visible.length === 0 ? (
+            <p className="py-6 text-sm text-muted">
+              {tr("No tracks with this purchase status.")}
+            </p>
+          ) : (
+            <ul className="divide-y divide-white/10">
+              {visible.map((item) => (
+                <SavedTrackRow
+                  key={item.id}
+                  item={item}
+                  onRemove={onRemove}
+                  onSetPurchaseStatus={onSetPurchaseStatus}
+                />
+              ))}
+            </ul>
+          )}
           <details className="mt-5 border-t border-white/10 pt-4 text-xs text-muted">
             <summary className="cursor-pointer">
               {tr("Manage saved tracks")}
@@ -134,9 +194,11 @@ export default function BuyLaterPanel({
 function SavedTrackRow({
   item,
   onRemove,
+  onSetPurchaseStatus,
 }: {
   item: QuietBuyLaterItem;
   onRemove: (id: string) => void;
+  onSetPurchaseStatus?: (id: string, status: PurchaseStatus) => void;
 }) {
   const { t, language } = useI18n();
   const [open, setOpen] = useState(false);
@@ -227,6 +289,27 @@ function SavedTrackRow({
           </p>
         )}
       </div>
+      <label className="mt-3 flex flex-wrap items-center gap-2 text-sm text-secondary">
+        <span>{t("Purchase status")}</span>
+        <select
+          value={purchaseStatusOf(item)}
+          autoComplete="off"
+          onChange={(event) => {
+            const next = event.target.value;
+            if (!isPurchaseStatus(next)) return;
+            onSetPurchaseStatus?.(item.id, next);
+          }}
+          className="min-h-11 rounded-lg border border-slate-700 bg-slate-950/80 px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-400"
+        >
+          {STATUS_FILTERS.filter(([value]) => value !== "all").map(
+            ([value, label]) => (
+              <option key={value} value={value}>
+                {t(label)}
+              </option>
+            ),
+          )}
+        </select>
+      </label>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <TrackStoreLinks
           track={{
