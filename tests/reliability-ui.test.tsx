@@ -2,6 +2,10 @@ import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { useBuyQueue } from "@/lib/state/useBuyQueue";
+import ResultsFilterBar from "@/app/components/ResultsFilterBar";
+import { useFiltersState } from "@/lib/state/useFiltersState";
+import ResultsTable from "@/app/components/ResultsTable";
+import { isBrowseOnly } from "@/lib/domain/libraryMatch";
 import SidePanels from "@/app/components/SidePanels";
 import type { PlaylistRow, ResultState } from "@/lib/types";
 
@@ -37,6 +41,93 @@ describe("persistent purchase queue and XML actions", () => {
     container.remove();
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+  it("offers XML help and search before matching and restores the categories after matching", () => {
+    function FirstResults({ result }: { result: ResultState }) {
+      const filters = useFiltersState();
+      return (
+        <>
+          <ResultsFilterBar
+            result={result}
+            filters={filters}
+            browseOnly={isBrowseOnly(result)}
+            queue={<button>Saved list</button>}
+          />
+          <SidePanels
+            currentResult={result}
+            displayedTracks={result.tracks}
+            ownedCount={0}
+            toBuyCount={0}
+            unknownCount={1}
+            rekordboxFile={null}
+            applySnapshotWithXml={vi.fn()}
+            handleExportCSV={() => {}}
+          />
+        </>
+      );
+    }
+    const result = {
+      title: "P",
+      total: 1,
+      tracks: [{ ...track, owned: null }],
+      playlistUrl: "u",
+      analyzedAt: 0,
+      hasRekordboxData: false,
+    } as ResultState;
+    act(() => root.render(<FirstResults result={result} />));
+    expect(
+      container.querySelector('[aria-label="Track status filter"]'),
+    ).toBeNull();
+    expect(container.querySelector('input[type="search"]')).not.toBeNull();
+    expect(container.textContent).toContain("Saved list");
+    expect(container.textContent).toContain("Search Beatport or Bandcamp now");
+    const help = Array.from(container.querySelectorAll("summary")).find(
+      (el) => el.textContent === "XML help and limitations",
+    )!;
+    act(() => help.click());
+    expect(help.closest("details")?.open).toBe(true);
+    expect(help.closest("details")?.textContent).toContain(
+      "How to export your rekordbox XML",
+    );
+    act(() =>
+      root.render(
+        <FirstResults
+          result={{ ...result, hasRekordboxData: true, tracks: [track] }}
+        />,
+      ),
+    );
+    expect(
+      container.querySelectorAll('[aria-label="Track status filter"] button'),
+    ).toHaveLength(5);
+    expect(container.textContent).not.toContain(
+      "Search Beatport or Bandcamp now",
+    );
+  });
+  it("keeps store search visible without per-track save prompts until XML is checked", () => {
+    const unchecked = { ...track, owned: null } as PlaylistRow;
+    const render = (tracks: PlaylistRow[], hasRekordboxData: boolean) => {
+      const result = { tracks, hasRekordboxData };
+      act(() =>
+        root.render(
+          <ResultsTable
+            currentResult={result}
+            displayedTracks={tracks}
+            browseOnly={isBrowseOnly(result)}
+            onSaveBatch={() => {}}
+          />,
+        ),
+      );
+    };
+    render([unchecked], false);
+    expect(container.textContent).toContain("Search Beatport");
+    expect(container.textContent).not.toContain("Add XML to save");
+    expect(container.textContent).not.toContain("Add to Buy Later");
+    expect(container.querySelectorAll("th")).toHaveLength(2);
+    render([unchecked], true);
+    expect(container.querySelectorAll("th")).toHaveLength(3);
+    render([unchecked, track], false);
+    expect(container.textContent).toContain("Add to Buy Later");
+    expect(container.querySelectorAll("th")).toHaveLength(3);
   });
   it("surfaces failed persistent saves and permits retry without losing page items", async () => {
     vi.useFakeTimers();

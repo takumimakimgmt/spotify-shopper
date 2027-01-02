@@ -6,10 +6,12 @@ import { libraryCheckState, libraryStateHint } from "@/lib/domain/libraryMatch";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import ResultsSearchTools from "./ResultsSearchTools";
 export default function ResultsFilterBar({
+  browseOnly = false,
   result,
   filters,
   queue,
 }: {
+  browseOnly?: boolean;
   result: ResultState;
   filters: FiltersState;
   queue: ReactNode;
@@ -25,6 +27,7 @@ export default function ResultsFilterBar({
     ["unchecked", "Not checked", counts.unchecked],
   ] as const;
   const selected = filters.categoryFilter;
+  const simple = browseOnly && selected === "all";
   const hint =
     selected === "unchecked" && counts.unchecked === 0
       ? "No unchecked tracks in this result."
@@ -47,24 +50,30 @@ export default function ResultsFilterBar({
   return (
     <div className="space-y-2 bg-background lg:sticky lg:top-0 lg:z-20">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-y border-white/15 bg-surface p-3 lg:items-end">
-        <div
-          role="group"
-          aria-label={t("Track status filter")}
-          className="col-span-2 flex flex-wrap gap-1"
-        >
-          {tabs.map(([key, label, count]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={selected === key}
-              onClick={() => filters.setCategoryFilter(key)}
-              className={`min-h-11 rounded-lg px-3 py-2 text-sm ${selected === key ? "bg-white/10 text-foreground" : "text-muted hover:text-foreground"}`}
-            >
-              <span>{t(label)}</span>{" "}
-              <span className="ml-1 tabular-nums">{count}</span>
-            </button>
-          ))}
-        </div>
+        {simple ? (
+          <p role="status" className="col-span-2 text-sm text-secondary">
+            {t("Not checked")} · {result.tracks.length}
+          </p>
+        ) : (
+          <div
+            role="group"
+            aria-label={t("Track status filter")}
+            className="col-span-2 flex flex-wrap gap-1"
+          >
+            {tabs.map(([key, label, count]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={selected === key}
+                onClick={() => filters.setCategoryFilter(key)}
+                className={`min-h-11 rounded-lg px-3 py-2 text-sm ${selected === key ? "bg-white/10 text-foreground" : "text-muted hover:text-foreground"}`}
+              >
+                <span>{t(label)}</span>{" "}
+                <span className="ml-1 tabular-nums">{count}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="hidden lg:block">
           <ResultsSearchTools filters={filters} />
         </div>
@@ -77,18 +86,20 @@ export default function ResultsFilterBar({
         </details>
         <div className="col-start-2 row-start-2 justify-self-end">{queue}</div>
       </div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p role="status" className="text-sm leading-6 text-secondary">
-          {t(hint)}
-        </p>
-        {result.meta?.rekordbox?.library_track_count != null && (
-          <p className="text-xs text-muted">
-            {t("{count} XML entries checked on this device", {
-              count: result.meta.rekordbox.library_track_count,
-            })}
+      {!simple && (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <p role="status" className="text-sm leading-6 text-secondary">
+            {t(hint)}
           </p>
-        )}
-      </div>
+          {result.meta?.rekordbox?.library_track_count != null && (
+            <p className="text-xs text-muted">
+              {t("{count} XML entries checked on this device", {
+                count: result.meta.rekordbox.library_track_count,
+              })}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
