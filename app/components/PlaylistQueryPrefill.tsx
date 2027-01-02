@@ -2,14 +2,19 @@
 
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
-import { playlistFromSearchParams } from "@/lib/utils/desktopHandoff";
+import {
+  playlistFromSearchParams,
+  resolveHandoffInput,
+} from "@/lib/utils/desktopHandoff";
 
 export default function PlaylistQueryPrefill({
   ready = true,
+  savedKeys = [],
   onPrefill,
   setPlaylistUrlInput,
 }: {
   ready?: boolean;
+  savedKeys?: readonly string[];
   onPrefill?: () => void;
   setPlaylistUrlInput: (value: string) => void;
 }) {
@@ -22,10 +27,10 @@ export default function PlaylistQueryPrefill({
 
     const playlist = playlistFromSearchParams(searchParams);
     if (playlist) {
-      setPlaylistUrlInput(playlist);
+      setPlaylistUrlInput(resolveHandoffInput(playlist, savedKeys));
       onPrefill?.();
     }
-  }, [ready, onPrefill, searchParams, setPlaylistUrlInput]);
+  }, [ready, savedKeys, onPrefill, searchParams, setPlaylistUrlInput]);
 
   return null;
 }

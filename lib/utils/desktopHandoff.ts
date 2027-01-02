@@ -26,15 +26,30 @@ export function isValidSpotifyPlaylistInput(raw: string): boolean {
   }
 }
 
-export function buildDesktopHandoffLink(origin: string, input: string): string {
+function handoffId(input: string): string {
   if (!isValidSpotifyPlaylistInput(input)) return "";
   const value = input.trim();
-  const id = SPOTIFY_PLAYLIST_ID.test(value)
+  return SPOTIFY_PLAYLIST_ID.test(value)
     ? value
     : SPOTIFY_PLAYLIST_URI.test(value)
       ? value.slice(-22)
       : new URL(value).pathname.split("/")[2];
-  return `${origin}?playlist=${id}`;
+}
+
+export function buildDesktopHandoffLink(origin: string, input: string): string {
+  const id = handoffId(input);
+  return id ? `${origin}?playlist=${id}` : "";
+}
+
+// Results and change comparisons are keyed by the original input, not its ID.
+// Reuse that key on this device without changing what the shared link contains.
+export function resolveHandoffInput(
+  input: string,
+  keys: readonly string[],
+): string {
+  const id = handoffId(input);
+  if (!id || keys.includes(input)) return input;
+  return keys.find((key) => handoffId(key) === id) ?? input;
 }
 
 export type HandoffPlaylistSources = {

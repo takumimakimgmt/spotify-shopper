@@ -177,6 +177,43 @@ describe("mobile desktop handoff", () => {
     );
   });
 
+  test.each([
+    [
+      playlistId,
+      [`https://open.spotify.com/playlist/${playlistId}`],
+      `https://open.spotify.com/playlist/${playlistId}`,
+    ],
+    [playlistId, [`spotify:playlist:${playlistId}`, playlistId], playlistId],
+    [`spotify:playlist:${playlistId}`, [playlistId], playlistId],
+    [
+      playlistId,
+      [playlistId.toLowerCase(), "0jKqvXbsroCPdccFmORnPz"],
+      playlistId,
+    ],
+  ] as const)(
+    "uses the original local tab key for %s after history loads",
+    async (incoming, keys, expected) => {
+      navigation.searchParams.set("playlist", incoming);
+      const setValue = vi.fn();
+      await act(async () =>
+        root.render(
+          <PlaylistQueryPrefill ready={false} setPlaylistUrlInput={setValue} />,
+        ),
+      );
+      expect(setValue).not.toHaveBeenCalled();
+      await act(async () =>
+        root.render(
+          <PlaylistQueryPrefill
+            ready
+            savedKeys={keys}
+            setPlaylistUrlInput={setValue}
+          />,
+        ),
+      );
+      expect(setValue).toHaveBeenCalledExactlyOnceWith(expected);
+    },
+  );
+
   test("opens a received link once after restoring the saved view", async () => {
     navigation.searchParams.set("playlist", playlistId);
     const open = vi.fn(),
