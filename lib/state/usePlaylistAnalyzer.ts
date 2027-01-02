@@ -262,9 +262,15 @@ export function usePlaylistAnalyzer() {
     };
   }, [history]);
 
+  const [errorText, setErrorText] = useState<string | null>(null);
+  const [errorMeta, setErrorMeta] = useState<any>(null);
   const [playlistUrlInput, setPlaylistUrlInputState] = useState("");
   const playlistUrlInputRef = useRef("");
   const setPlaylistUrlInput = (value: string) => {
+    if (errorMeta?.error_code === "PLAYLIST_INVALID") {
+      setErrorText(null);
+      setErrorMeta(null);
+    }
     playlistUrlInputRef.current = value;
     setPlaylistUrlInputState(value);
   };
@@ -429,8 +435,6 @@ export function usePlaylistAnalyzer() {
     }
   };
   const [progress, setProgress] = useState<number>(0);
-  const [errorText, setErrorText] = useState<string | null>(null);
-  const [errorMeta, setErrorMeta] = useState<any>(null);
   const [forceRefreshHint, setForceRefreshHint] = useState(false);
   const [reAnalyzeUrl, setReAnalyzeUrl] = useState<string | null>(null);
   // Progress items for per-URL status visualization

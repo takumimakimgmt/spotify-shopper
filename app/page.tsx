@@ -558,23 +558,13 @@ function PageInner() {
                 )}
                 <header className="ps-intro mx-auto mb-7 max-w-3xl space-y-3 border-b border-white/15 pb-6">
                   <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-                    {tr("Buy new tracks. Skip the duplicates.")}
+                    {tr("Find where to buy tracks from Spotify")}
                   </h1>
                   <p className="max-w-2xl text-sm leading-6 text-secondary sm:text-base">
                     {tr(
-                      "Compare a Spotify playlist with your rekordbox XML, then find tracks to buy on Beatport.",
+                      "Paste a public playlist link to search each track on Beatport or Bandcamp. Add rekordbox XML to check for duplicates.",
                     )}
                   </p>
-                  <Link
-                    href={
-                      language === "ja"
-                        ? "/ja/guides/buy-tracks-from-spotify-playlist"
-                        : "/guides/buy-tracks-from-spotify-playlist"
-                    }
-                    className="ps-link"
-                  >
-                    {tr("Guide to buying tracks from a Spotify playlist")}
-                  </Link>
                 </header>
                 <AnalyzeForm
                   playlistUrlInput={analyzer.playlistUrlInput}
@@ -609,6 +599,18 @@ function PageInner() {
                   banner={banner}
                   onDismissBanner={() => setBanner(null)}
                 />
+                <div className="mx-auto mt-5 max-w-3xl text-sm">
+                  <Link
+                    href={
+                      language === "ja"
+                        ? "/ja/guides/buy-tracks-from-spotify-playlist"
+                        : "/guides/buy-tracks-from-spotify-playlist"
+                    }
+                    className="ps-link"
+                  >
+                    {tr("Guide to buying tracks from a Spotify playlist")}
+                  </Link>
+                </div>
               </>
             )}
           </section>
@@ -830,11 +832,11 @@ export default function Page() {
         <main className="mx-auto max-w-3xl px-4 py-12">
           <header className="ps-intro space-y-3 border-b border-white/15 pb-6">
             <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-              Buy new tracks. Skip the duplicates.
+              Find where to buy tracks from Spotify
             </h1>
             <p className="max-w-2xl text-sm leading-6 text-secondary sm:text-base">
-              Compare a Spotify playlist with your rekordbox XML, then find
-              tracks to buy on Beatport.
+              Paste a public playlist link to search each track on Beatport or
+              Bandcamp. Add rekordbox XML to check for duplicates.
             </p>
             <p className="text-sm text-secondary">
               Library matching runs locally in your browser. Enable JavaScript
