@@ -50,7 +50,13 @@ function record([url, { tracks, ...summary }]: Entries[number]) {
 }
 function notify(revision: string) {
   localStorage.removeItem(key);
-  localStorage.setItem(historySignal, revision);
+  // IndexedDB has committed. A full localStorage must not make the caller
+  // retry completed work. Stale writers still fail the revision check.
+  try {
+    localStorage.setItem(historySignal, revision);
+  } catch {
+    // Cross-tab notification is best effort.
+  }
 }
 
 // One instance per mounted analyzer. Compare revisions inside the write transaction
