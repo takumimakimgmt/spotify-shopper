@@ -803,7 +803,14 @@ function PageInner() {
           </section>
         )}
       </div>
-      {/* Purchase modal removed per UX request */}
+      <footer className="py-6 text-center text-xs">
+        <Link
+          className="ps-link"
+          href={language === "ja" ? "/privacy#ja" : "/privacy#en"}
+        >
+          {language === "ja" ? "プライバシーポリシー" : "Privacy policy"}
+        </Link>
+      </footer>
     </main>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { beatportTrackingEnabled } from "@/lib/affiliates/beatport";
+
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import React, { useId, useState, useRef } from "react";
 import type { PlaylistRow } from "../../lib/types";
@@ -250,7 +252,11 @@ export default function ResultsTable({
         )}
       <details className="text-sm leading-6 text-secondary">
         <summary className="cursor-pointer hover:text-foreground">
-          {tr("Beatport affiliate links (availability and version unverified)")}
+          {tr(
+            beatportTrackingEnabled()
+              ? "Beatport affiliate links (availability and version unverified)"
+              : "Beatport (availability and version unverified)",
+          )}
         </summary>
         <p className="mt-2 text-sm leading-6 text-secondary">
           {tr(
