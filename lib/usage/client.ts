@@ -4,6 +4,12 @@ const seen = new Set<Step>();
 const pending = new Set<Step>();
 let timer: number | undefined;
 
+// Opt in locally using the URL fragment. No data, requests or retries added.
+function diagnostic(status: string) {
+  if (typeof window !== "undefined" && window.location.hash === "#usage-check")
+    console.info("[usage-check] " + status);
+}
+
 function permitted() {
   return (
     typeof window !== "undefined" &&
@@ -16,7 +22,12 @@ function permitted() {
 function flush() {
   window.clearTimeout(timer);
   timer = undefined;
-  if (!pending.size || !permitted()) return;
+  if (!pending.size) return;
+  if (!permitted()) {
+    diagnostic("disabled");
+    return;
+  }
+  diagnostic("sending");
   const value = [...pending].join(",");
   pending.clear();
   try {
@@ -28,8 +39,12 @@ function flush() {
       referrerPolicy: "origin",
       redirect: "error",
       headers: { "x-shopper-steps": value },
-    }).catch(() => {});
+    }).then(
+      (response) => diagnostic("HTTP " + response.status),
+      () => diagnostic("delivery failed"),
+    );
   } catch {
+    diagnostic("request unavailable");
     // Measurement must never interrupt an action or retry on overload.
   }
 }
@@ -38,6 +53,7 @@ export function reached(step: Step) {
   if (!permitted() || !steps.includes(step) || seen.has(step)) return;
   seen.add(step);
   pending.add(step);
+  diagnostic("queued");
   if (timer === undefined) timer = window.setTimeout(flush, 10000);
 }
 
@@ -48,7 +64,11 @@ export function storeClick(name: string) {
 }
 
 export function observeWorkspace() {
-  if (!permitted()) return;
+  if (!permitted()) {
+    diagnostic("disabled");
+    return;
+  }
+  diagnostic("observer active");
   const visibility = () => {
     if (document.visibilityState === "hidden") flush();
     else if (document.visibilityState === "visible") reached("workspace");
