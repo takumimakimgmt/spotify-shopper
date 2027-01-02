@@ -27,12 +27,19 @@ export function beatportDestination(raw: string): URL | null {
   }
 }
 
+export function beatportTrackingEnabled(
+  aid = process.env.NEXT_PUBLIC_BEATPORT_A_AID,
+) {
+  return (
+    process.env.NEXT_PUBLIC_BEATPORT_TRACKING === "true" && Boolean(aid?.trim())
+  );
+}
+
 export function withBeatportAid(
   url: string,
   aid: string | undefined = process.env.NEXT_PUBLIC_BEATPORT_A_AID,
 ): string {
   const affiliateId = (aid ?? "").trim();
-  if (!url || !affiliateId) return url;
   const destination = beatportDestination(url);
   if (!destination) return url;
 
@@ -40,6 +47,7 @@ export function withBeatportAid(
   for (const key of ["a_aid", "a_cid", "a_bid"]) {
     destination.searchParams.delete(key);
   }
+  if (!beatportTrackingEnabled(affiliateId)) return destination.toString();
   const tracking = new URL(BEATPORT_TRACKING_URL);
   tracking.searchParams.set("a_aid", affiliateId);
   tracking.searchParams.set("desturl", destination.toString());

@@ -157,6 +157,7 @@ export function usePlaylistAnalyzer() {
   // タブ切替時にtracks未定義ならAPIでhydrate
   const _ensureHydrated = async (url: string, retry = false) => {
     if (
+      (retryAt && Date.now() < retryAt) ||
       hydrateInFlightRef.current.has(url) ||
       (!retry && hydrateAttemptedRef.current.has(url))
     )
@@ -192,6 +193,18 @@ export function usePlaylistAnalyzer() {
       );
     } catch (_err) {
       const normalized = normalizeApiError(_err);
+      if (
+        _err &&
+        typeof _err === "object" &&
+        "retryAt" in _err &&
+        typeof _err.retryAt === "number" &&
+        Number.isFinite(_err.retryAt) &&
+        _err.retryAt > Date.now() &&
+        (normalized.status === 503 || normalized.status === 429)
+      ) {
+        const until = _err.retryAt;
+        setRetryAt((previous) => Math.max(previous ?? 0, until));
+      }
       setMultiResults((prev) =>
         prev.map(([u, r]) =>
           u === url && r === result
@@ -1006,6 +1019,7 @@ export function usePlaylistAnalyzer() {
         });
         setErrorText(normalized.message);
         if (
+          (normalized.status === 503 && normalized.retryable) ||
           normalized.status === 429 ||
           normalized.code === "SPOTIFY_RATE_LIMITED"
         ) {
@@ -1013,8 +1027,8 @@ export function usePlaylistAnalyzer() {
           const until =
             Number.isFinite(_err?.retryAt) && _err.retryAt > now
               ? _err.retryAt
-              : now + 60000;
-          setRetryAt(until);
+              : now + (normalized.status === 503 ? 5000 : 60000);
+          setRetryAt((previous) => Math.max(previous ?? 0, until));
           draft = { ...draft, retryAt: until, updatedAt: now };
         } else if (
           sessionUnknown ||
