@@ -42,6 +42,60 @@ describe("persistent purchase queue and XML actions", () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
+  it("shows skipped entries independently of the XML filter, including all-skipped playlists", () => {
+    function Summary({ result }: { result: ResultState }) {
+      const filters = useFiltersState();
+      return (
+        <ResultsFilterBar
+          result={result}
+          filters={{
+            ...filters,
+            categoryFilter: "toBuy",
+            searchQuery: "no matches",
+          }}
+          queue={null}
+        />
+      );
+    }
+    const result: ResultState = {
+      title: "P",
+      total: 1,
+      tracks: [track],
+      playlistUrl: "u",
+      analyzedAt: 0,
+      hasRekordboxData: true,
+      meta: {
+        source_track_count: 4,
+        skipped_local_count: 1,
+        skipped_unavailable_count: 2,
+      },
+    };
+    const render = (value: ResultState) =>
+      act(() => root.render(<Summary result={value} />));
+    render(result);
+    expect(container.textContent).toContain(
+      "Loaded 1 of 4 Spotify entries. Skipped 3.",
+    );
+    expect(container.textContent).toContain(
+      "Local files: 1 · Unavailable or unsupported: 2",
+    );
+    render({
+      ...result,
+      tracks: [],
+      total: 0,
+      meta: { source_track_count: 3, skipped_track_count: 3 },
+    });
+    expect(container.textContent).toContain(
+      "Loaded 0 of 3 Spotify entries. Skipped 3.",
+    );
+    render({ ...result, meta: { source_track_count: 1 } });
+    expect(container.textContent).not.toContain("Skipped");
+    render({ ...result, meta: undefined });
+    expect(container.textContent).not.toContain("Skipped");
+    render({ ...result, tracks: [] });
+    expect(container.textContent).not.toContain("Skipped");
+  });
+
   it("offers XML help and search before matching and restores the categories after matching", () => {
     function FirstResults({ result }: { result: ResultState }) {
       const filters = useFiltersState();

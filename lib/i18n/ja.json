@@ -1,4 +1,7 @@
 {
+  "Loaded {loaded} of {total} Spotify entries. Skipped {missing}.": "Spotifyの全{total}件中{loaded}曲を取得。{missing}件は対象外です。",
+  "Local files: {local} · Unavailable or unsupported: {unavailable}": "ローカルファイル {local}件・取得不可または非対応 {unavailable}件",
+  "Local files and unavailable or unsupported items cannot be checked.": "ローカルファイルや取得できない項目、非対応の項目は照合できません。",
   "Line {line} links to a track, album or artist. Paste a playlist link here.": "{line}行目は曲・アルバム・アーティストのリンクです。プレイリストのリンクに差し替えてください。",
   "In Spotify, open a playlist and choose … → Share → Copy link to playlist.": "Spotifyでプレイリストを開き、［…］→［シェア］からリンクをコピーします。",
   "No Spotify login needed · One playlist per line, up to 50": "Spotifyログイン不要 · 複数の場合は1行に1件、最大50件",
