@@ -166,3 +166,50 @@ it("pauses immediately on a playlist rate limit even with the cold-start deadlin
   });
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ["5", 5000],
+  ["Tue, 01 Jan 2030 00:01:00 GMT", 60000],
+  ["invalid", 5000],
+])(
+  "propagates a busy server's Retry-After %s through the proxy without another request",
+  async (value, wait) => {
+    vi.setSystemTime(new Date("2030-01-01T00:00:00Z"));
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) =>
+        String(input).startsWith("/api/")
+          ? proxyToBackend(
+              new NextRequest(`https://app.example${String(input)}`),
+              "playlist",
+            )
+          : Response.json(
+              { detail: "Server busy. Try again shortly." },
+              { status: 503, headers: { "Retry-After": String(value) } },
+            ),
+      );
+    const check = expect(
+      fetchPlaylist({ url: playlistId }),
+    ).rejects.toMatchObject({
+      status: 503,
+      retryAt: Date.now() + Number(wait),
+      retryable: true,
+    });
+    await vi.advanceTimersByTimeAsync(60001);
+    await check;
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  },
+);
+
+it("pauses after the one quick retry if a 503 has no deadline", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const mock = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () => new Response("busy", { status: 503 }));
+  const check = expect(
+    fetchPlaylist({ url: playlistId }),
+  ).rejects.toMatchObject({ status: 503, retryAt: Date.now() + 5400 });
+  await vi.advanceTimersByTimeAsync(1000);
+  await check;
+  expect(mock).toHaveBeenCalledTimes(2);
+});

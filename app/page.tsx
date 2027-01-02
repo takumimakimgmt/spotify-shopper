@@ -455,7 +455,7 @@ function PageInner() {
           )}
           {analyzer.retryAt && (
             <p role="status" className="text-sm text-secondary">
-              {tr("Rate limit reached. Try again after {time}.", {
+              {tr("Requests paused. Try again after {time}.", {
                 time: new Date(analyzer.retryAt).toLocaleString(),
               })}
             </p>
@@ -632,11 +632,12 @@ function PageInner() {
                     <p>{tr(vm.currentResult.errorText)}</p>
                     <button
                       type="button"
+                      disabled={!!analyzer.retryAt}
                       onClick={() =>
                         selection.activeTab &&
                         void analyzer.ensureHydrated(selection.activeTab, true)
                       }
-                      className="mt-2 rounded border border-white/20 px-3 py-2"
+                      className="mt-2 rounded border border-white/20 px-3 py-2 disabled:opacity-50"
                     >
                       {tr("Retry loading playlist")}
                     </button>

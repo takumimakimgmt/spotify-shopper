@@ -286,7 +286,9 @@ export default function AnalyzeForm(props: AnalyzeFormProps) {
                       : undefined
                   }
                   hint={
-                    showPlaylistCopyHelp || props.errorMeta?.retryable === false
+                    props.rateLimited ||
+                    showPlaylistCopyHelp ||
+                    props.errorMeta?.retryable === false
                       ? undefined
                       : tr("If this looks stale, try a hard refresh.")
                   }
@@ -342,7 +344,7 @@ export default function AnalyzeForm(props: AnalyzeFormProps) {
                     </p>
                   </details>
                 )}
-                {props.errorMeta?.retryable !== false && (
+                {!props.rateLimited && props.errorMeta?.retryable !== false && (
                   <div className="pt-2">
                     <button
                       type="button"

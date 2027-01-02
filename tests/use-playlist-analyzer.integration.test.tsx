@@ -253,64 +253,69 @@ describe("usePlaylistAnalyzer Spotify flow", () => {
     },
   );
 
-  test("429 pauses the batch across reload and retries only unfinished URLs", async () => {
-    vi.useFakeTimers();
-    try {
-      const urls = [
-        spotifyPlaylistUrl,
-        ...["a", "b"].map(
-          (id) => "https://open.spotify.com/playlist/" + id.repeat(22),
-        ),
-      ];
-      const retryAt = Date.now() + 120000;
-      getPlaylistMock
-        .mockResolvedValueOnce(playlistResponse())
-        .mockRejectedValueOnce({
-          status: 429,
-          code: "SPOTIFY_RATE_LIMITED",
-          retryAt,
-        })
-        .mockResolvedValue(playlistResponse());
-      const mount = async () => {
+  test.each([429, 503])(
+    "%i pauses the batch across reload and retries only unfinished URLs",
+    async (status) => {
+      vi.useFakeTimers();
+      try {
+        const urls = [
+          spotifyPlaylistUrl,
+          ...["a", "b"].map(
+            (id) => "https://open.spotify.com/playlist/" + id.repeat(22),
+          ),
+        ];
+        const retryAt = Date.now() + 120000;
+        getPlaylistMock
+          .mockResolvedValueOnce(playlistResponse())
+          .mockRejectedValueOnce({
+            status,
+            code: status === 429 ? "SPOTIFY_RATE_LIMITED" : undefined,
+            retryAt,
+          })
+          .mockResolvedValue(playlistResponse());
+        const mount = async () => {
+          await act(async () => {
+            root.render(
+              <Harness onRender={(api) => void (currentApi = api)} />,
+            );
+          });
+        };
+        await mount();
         await act(async () => {
-          root.render(<Harness onRender={(api) => void (currentApi = api)} />);
+          currentApi!.setPlaylistUrlInput(urls.join("\n"));
+          await currentApi!.handleAnalyze({ preventDefault() {} } as FormEvent);
         });
-      };
-      await mount();
-      await act(async () => {
-        currentApi!.setPlaylistUrlInput(urls.join("\n"));
-        await currentApi!.handleAnalyze({ preventDefault() {} } as FormEvent);
-      });
-      expect(getPlaylistMock).toHaveBeenCalledTimes(2);
-      act(() => root.unmount());
-      root = createRoot(container);
-      await mount();
-      expect(currentApi!.retryAt).toBe(retryAt);
-      expect(currentApi!.resumableDraft?.pendingUrls).toEqual(urls.slice(1));
-      expect(currentApi!.multiResults).toHaveLength(1);
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(119999);
-        currentApi!.resumeAnalysis();
-        currentApi!.retryFailed();
-        await currentApi!.handleAnalyze({ preventDefault() {} } as FormEvent);
-      });
-      expect(getPlaylistMock).toHaveBeenCalledTimes(2);
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(1);
-      });
-      expect(currentApi!.retryAt).toBeNull();
-      await act(async () => {
-        currentApi!.retryFailed();
-      });
-      expect(getPlaylistMock.mock.calls.map(([arg]) => arg.url)).toEqual([
-        ...urls.slice(0, 2),
-        ...urls.slice(1),
-      ]);
-      expect(currentApi!.resumableDraft).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+        expect(getPlaylistMock).toHaveBeenCalledTimes(2);
+        act(() => root.unmount());
+        root = createRoot(container);
+        await mount();
+        expect(currentApi!.retryAt).toBe(retryAt);
+        expect(currentApi!.resumableDraft?.pendingUrls).toEqual(urls.slice(1));
+        expect(currentApi!.multiResults).toHaveLength(1);
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(119999);
+          currentApi!.resumeAnalysis();
+          currentApi!.retryFailed();
+          await currentApi!.handleAnalyze({ preventDefault() {} } as FormEvent);
+        });
+        expect(getPlaylistMock).toHaveBeenCalledTimes(2);
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1);
+        });
+        expect(currentApi!.retryAt).toBeNull();
+        await act(async () => {
+          currentApi!.retryFailed();
+        });
+        expect(getPlaylistMock.mock.calls.map(([arg]) => arg.url)).toEqual([
+          ...urls.slice(0, 2),
+          ...urls.slice(1),
+        ]);
+        expect(currentApi!.resumableDraft).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   test("checkpoints completed playlists and resumes only the unfinished work after remount", async () => {
     const secondUrl =
@@ -523,43 +528,61 @@ describe("usePlaylistAnalyzer Spotify flow", () => {
     ).toBe(true);
   });
 
-  test("a failed restored playlist can be retried without retaining old XML claims", async () => {
-    localStorage.setItem(
-      STORAGE_RESULTS,
-      JSON.stringify({
-        version: 2,
-        results: [
-          {
-            url: spotifyPlaylistUrl,
-            summary: {
-              title: "Saved",
-              total: 1,
-              hasRekordboxData: true,
-              rekordboxMeta: { filename: "old.xml" },
+  test.each(["network", "busy"])(
+    "a restored playlist can be retried after %s without retaining old XML claims",
+    async (failure) => {
+      localStorage.setItem(
+        STORAGE_RESULTS,
+        JSON.stringify({
+          version: 2,
+          results: [
+            {
+              url: spotifyPlaylistUrl,
+              summary: {
+                title: "Saved",
+                total: 1,
+                hasRekordboxData: true,
+                rekordboxMeta: { filename: "old.xml" },
+              },
             },
-          },
-        ],
-      }),
-    );
-    await act(async () => {
-      root.render(<Harness onRender={(api) => void (currentApi = api)} />);
-    });
-    expect(currentApi!.multiResults).toHaveLength(1);
-    const url = currentApi!.multiResults[0][0];
-    getPlaylistMock
-      .mockRejectedValueOnce(new Error("Network error"))
-      .mockResolvedValueOnce(playlistResponse());
-    await act(async () => {
-      await currentApi!.ensureHydrated(url);
-    });
-    expect(currentApi!.multiResults[0][1].errorText).toBeTruthy();
-    await act(async () => {
-      await currentApi!.ensureHydrated(url, true);
-    });
-    expect(currentApi!.multiResults[0][1].tracks).toHaveLength(1);
-    expect(currentApi!.multiResults[0][1].hasRekordboxData).toBe(false);
-    expect(currentApi!.multiResults[0][1].rekordboxMeta).toBeNull();
-  });
+          ],
+        }),
+      );
+      await act(async () => {
+        root.render(<Harness onRender={(api) => void (currentApi = api)} />);
+      });
+      expect(currentApi!.multiResults).toHaveLength(1);
+      const url = currentApi!.multiResults[0][0];
+      getPlaylistMock
+        .mockRejectedValueOnce(
+          failure === "busy"
+            ? { status: 503, retryAt: Date.now() + 5000 }
+            : new Error("Network error"),
+        )
+        .mockResolvedValueOnce(playlistResponse());
+      await act(async () => {
+        await currentApi!.ensureHydrated(url);
+      });
+      expect(currentApi!.multiResults[0][1].errorText).toBeTruthy();
+      if (failure === "busy") {
+        await act(async () => {
+          await currentApi!.ensureHydrated(url, true);
+        });
+        expect(getPlaylistMock).toHaveBeenCalledTimes(1);
+        vi.spyOn(Date, "now").mockReturnValue(currentApi!.retryAt! + 1);
+      }
+      try {
+        await act(async () => {
+          await currentApi!.ensureHydrated(url, true);
+        });
+      } finally {
+        if (failure === "busy") vi.mocked(Date.now).mockRestore();
+      }
+      expect(currentApi!.multiResults[0][1].tracks).toHaveLength(1);
+      expect(currentApi!.multiResults[0][1].hasRekordboxData).toBe(false);
+      expect(currentApi!.multiResults[0][1].rekordboxMeta).toBeNull();
+    },
+  );
 
   test("loads a Spotify playlist and normalizes tracks into multiResults", async () => {
     getPlaylistMock.mockResolvedValue(playlistResponse());
