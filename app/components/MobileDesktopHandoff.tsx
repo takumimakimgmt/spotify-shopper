@@ -22,7 +22,10 @@ export default function MobileDesktopHandoff({
 }) {
   const { t: tr } = useI18n();
 
-  const [copied, setCopied] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    link: string;
+    copied: boolean;
+  } | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -47,47 +50,63 @@ export default function MobileDesktopHandoff({
 
   const copyDesktopLink = async () => {
     if (!desktopLink) return;
-    await navigator.clipboard.writeText(desktopLink);
-    setCopied(true);
     if (copiedTimer.current) clearTimeout(copiedTimer.current);
-    copiedTimer.current = setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(desktopLink);
+      setFeedback({ link: desktopLink, copied: true });
+      copiedTimer.current = setTimeout(() => setFeedback(null), 2000);
+    } catch {
+      setFeedback({ link: desktopLink, copied: false });
+    }
   };
 
-  const emailHref = desktopLink
-    ? `mailto:?subject=${encodeURIComponent("Playlist Shopper desktop link")}&body=${encodeURIComponent(
-        `Open this on your computer:\n${desktopLink}\n\nThen export your rekordbox XML and upload it to check which tracks are missing.`,
-      )}`
-    : undefined;
+  const current = feedback?.link === desktopLink ? feedback : null;
+  const emailHref = `mailto:?subject=${encodeURIComponent(tr("Playlist Shopper desktop link"))}&body=${encodeURIComponent(tr("Open this playlist on your computer:") + "\n" + desktopLink)}`;
 
   if (!sourcePlaylistInput || !desktopLink) return null;
 
   return (
-    <aside className="rounded-lg border border-sky-400/30 bg-sky-400/[0.08] p-4 md:hidden">
-      <div className="space-y-2">
-        <h2 className="text-base font-semibold text-white">
+    <aside className="min-w-0 md:hidden">
+      <details className="rounded-lg border border-white/15 px-3">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-foreground">
           {tr("Continue on your computer")}
-        </h2>
-        <p className="text-sm leading-6 text-slate-200">
-          {tr(
-            "Send this playlist to the computer that has your rekordbox XML.",
-          )}
-        </p>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={copyDesktopLink}
-          className="rounded-md bg-white px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-slate-200"
-        >
-          {copied ? tr("Copied") : tr("Copy desktop link")}
-        </button>
-        <a
-          href={emailHref}
-          className="rounded-md border border-white/20 px-3 py-2 text-sm font-medium text-slate-100 hover:border-white/40"
-        >
-          {tr("Email to myself")}
-        </a>
-      </div>
+        </summary>
+        <div className="space-y-2">
+          <p className="text-sm leading-6 text-slate-200">
+            {tr(
+              "Only the playlist link is shared. XML, results and Buy Later stay on this device.",
+            )}
+          </p>
+        </div>
+        <div className="my-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={copyDesktopLink}
+            className="min-h-11 rounded-md bg-white px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-slate-200"
+          >
+            {current?.copied ? tr("Copied") : tr("Copy desktop link")}
+          </button>
+          <a
+            href={emailHref}
+            className="inline-flex min-h-11 items-center rounded-md border border-white/20 px-3 py-2 text-sm font-medium text-slate-100 hover:border-white/40"
+          >
+            {tr("Email to myself")}
+          </a>
+        </div>
+        {current && !current.copied && (
+          <label className="mb-3 block text-sm text-secondary">
+            <span role="status">
+              {tr("Copy unavailable. Select and copy this link.")}
+            </span>
+            <input
+              className="mt-2 block min-h-11 w-full rounded-md bg-surface px-2 text-base"
+              readOnly
+              value={desktopLink}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          </label>
+        )}
+      </details>
     </aside>
   );
 }

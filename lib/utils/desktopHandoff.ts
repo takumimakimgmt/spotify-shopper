@@ -3,16 +3,21 @@ const SPOTIFY_PLAYLIST_URI = /^spotify:playlist:[A-Za-z0-9]{22}$/i;
 
 export function isValidSpotifyPlaylistInput(raw: string): boolean {
   const input = raw.trim();
+  if (/\s/.test(input)) return false;
   if (SPOTIFY_PLAYLIST_ID.test(input) || SPOTIFY_PLAYLIST_URI.test(input)) {
     return true;
   }
 
   try {
     const url = new URL(input);
-    const [, type, id] = url.pathname.split("/");
+    const [, type, id, ...rest] = url.pathname.split("/");
     return (
       (url.protocol === "https:" || url.protocol === "http:") &&
       url.hostname.toLowerCase() === "open.spotify.com" &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      rest.join("/") === "" &&
       type === "playlist" &&
       SPOTIFY_PLAYLIST_ID.test(id ?? "")
     );
@@ -22,7 +27,14 @@ export function isValidSpotifyPlaylistInput(raw: string): boolean {
 }
 
 export function buildDesktopHandoffLink(origin: string, input: string): string {
-  return `${origin}?playlist=${encodeURIComponent(input.trim())}`;
+  if (!isValidSpotifyPlaylistInput(input)) return "";
+  const value = input.trim();
+  const id = SPOTIFY_PLAYLIST_ID.test(value)
+    ? value
+    : SPOTIFY_PLAYLIST_URI.test(value)
+      ? value.slice(-22)
+      : new URL(value).pathname.split("/")[2];
+  return `${origin}?playlist=${id}`;
 }
 
 export type HandoffPlaylistSources = {
@@ -61,6 +73,9 @@ export function hasHandoffPlaylistSource(sources: HandoffPlaylistSources) {
 export function getHandoffPlaylistSource(
   sources: HandoffPlaylistSources,
 ): string | null {
+  // An invalid edit or a batch must never share the previously opened playlist.
+  const typed = sources.handoffInput?.trim() || sources.playlistInput?.trim();
+  if (typed) return isValidSpotifyPlaylistInput(typed) ? typed : null;
   for (const candidate of handoffPlaylistCandidates(sources)) {
     const source = candidate?.trim();
     if (source && isValidSpotifyPlaylistInput(source)) return source;
@@ -73,5 +88,7 @@ export function playlistFromSearchParams(
   searchParams: Pick<URLSearchParams, "get">,
 ): string | null {
   const playlist = searchParams.get("playlist");
-  return playlist?.trim() ? playlist : null;
+  return playlist && isValidSpotifyPlaylistInput(playlist)
+    ? playlist.trim()
+    : null;
 }
