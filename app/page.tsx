@@ -354,7 +354,10 @@ function PageInner() {
   return (
     <main className="min-h-screen bg-canvas text-foreground">
       <PlaylistQueryPrefill
-        ready={selection.selectionHydrated && analyzer.storageHydrated}
+        ready={
+          selection.selectionHydrated &&
+          (analyzer.storageHydrated || Boolean(analyzer.storageWarning))
+        }
         savedKeys={vm.multiResults.map(([key]) => key)}
         onPrefill={() => {
           setFormCollapsed(false);
