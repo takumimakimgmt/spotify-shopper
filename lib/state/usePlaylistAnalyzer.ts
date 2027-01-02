@@ -36,6 +36,7 @@ function getStringProp(obj: unknown, key: string): string | undefined {
   return typeof v === "string" ? v : undefined;
 }
 
+import { readLocalLibrary } from "../rekordbox/browserMatch";
 import { HistoryStore, historySignal } from "../storage/indexedHistory";
 export {
   safeJsonParse,
@@ -672,8 +673,17 @@ export function usePlaylistAnalyzer() {
       return;
     }
 
+    if (resume?.useXml && !resume.xmlFingerprint) {
+      setErrorText(
+        "This older batch has no XML identifier. Check the XML and start a new analysis with the remaining URLs.",
+      );
+      setPhaseLabel(null);
+      return;
+    }
+    const initialId = requestIdRef.current;
     const activeRekordboxFile =
       resume && !resume.useXml ? null : await resolveActiveRekordboxFile();
+    if (initialId !== requestIdRef.current) return;
     if (resume?.useXml && !activeRekordboxFile) {
       setErrorText("Choose the XML for this batch before resuming.");
       return;
@@ -704,12 +714,57 @@ export function usePlaylistAnalyzer() {
       );
       return;
     }
+    if (abortRef.current) {
+      try {
+        abortRef.current.abort();
+      } catch {}
+    }
+    const requestController = new AbortController();
+    abortRef.current = requestController;
+    const localRequestId = requestIdRef.current + 1;
+    requestIdRef.current = localRequestId;
+
+    setLoading(true);
+    let xmlFingerprint: string | undefined;
+    if (activeRekordboxFile) {
+      try {
+        const library = await readLocalLibrary(
+          activeRekordboxFile,
+          requestController.signal,
+        );
+        if (localRequestId !== requestIdRef.current) return;
+        if (requestController.signal.aborted || !historyWritableRef.current) {
+          setLoading(false);
+          setPhaseLabel(null);
+          return;
+        }
+        xmlFingerprint = library.fingerprint;
+        if (resume?.useXml && xmlFingerprint !== resume.xmlFingerprint) {
+          setErrorText(
+            "This XML differs from the original library. Select the original XML and resume. Saved progress is unchanged.",
+          );
+          setLoading(false);
+          setPhaseLabel(null);
+          return;
+        }
+      } catch (error) {
+        if (localRequestId !== requestIdRef.current) return;
+        if (!requestController.signal.aborted)
+          setErrorText(
+            error instanceof Error ? error.message : "Invalid XML file.",
+          );
+        setLoading(false);
+        setPhaseLabel(null);
+        return;
+      }
+    }
     let draft: AnalysisDraft = {
       version: 1,
       pendingUrls: urls,
       wasConnected: spotifyConnected === true || resume?.wasConnected,
       useXml: !!activeRekordboxFile,
       xmlFilename: activeRekordboxFile?.name,
+      xmlFingerprint,
       refresh: resume?.refresh ?? isForceRefresh,
       updatedAt: Date.now(),
     };
@@ -728,17 +783,6 @@ export function usePlaylistAnalyzer() {
       urls.map((url) => ({ url, status: "pending" as ProgressStatus })),
     );
 
-    if (abortRef.current) {
-      try {
-        abortRef.current.abort();
-      } catch {}
-    }
-    const requestController = new AbortController();
-    abortRef.current = requestController;
-    const localRequestId = requestIdRef.current + 1;
-    requestIdRef.current = localRequestId;
-
-    setLoading(true);
     setProgress(0);
     if (progressTimer.current) {
       window.clearInterval(progressTimer.current);

@@ -484,7 +484,7 @@ function PageInner() {
                   "Completed results are kept. Processing pauses when this page closes. Resume checks remaining playlists using",
                 )}{" "}
                 {analyzer.resumableDraft.useXml
-                  ? tr("the currently selected XML (previous file: {file})", {
+                  ? tr("the same library as before (previous file: {file})", {
                       file:
                         analyzer.resumableDraft.xmlFilename || tr("unknown"),
                     })
@@ -495,7 +495,10 @@ function PageInner() {
                 <button
                   disabled={!!analyzer.retryAt || analyzer.needsLogin}
                   className="disabled:opacity-50"
-                  onClick={analyzer.resumeAnalysis}
+                  onClick={() => {
+                    setFormCollapsed(false);
+                    analyzer.resumeAnalysis();
+                  }}
                 >
                   {tr("Resume remaining playlists")}
                 </button>

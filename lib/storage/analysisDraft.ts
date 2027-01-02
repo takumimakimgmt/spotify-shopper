@@ -5,6 +5,7 @@ const DraftSchema = z.object({
   version: z.literal(1),
   pendingUrls: z.array(z.string().min(1).max(2048)).max(50),
   useXml: z.boolean(),
+  xmlFingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   xmlFilename: z.string().optional(),
   refresh: z.boolean(),
   wasConnected: z.boolean().optional(),
