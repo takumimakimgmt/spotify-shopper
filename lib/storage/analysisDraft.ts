@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { STORAGE_KEYS } from "./keys";
 
+const fingerprint = /^[a-f0-9]{64}$/;
 const DraftSchema = z.object({
   version: z.literal(1),
   pendingUrls: z.array(z.string().min(1).max(2048)).max(50),
   useXml: z.boolean(),
+  xmlFingerprint: z.string().regex(fingerprint).optional(),
   xmlFilename: z.string().optional(),
   refresh: z.boolean(),
   wasConnected: z.boolean().optional(),

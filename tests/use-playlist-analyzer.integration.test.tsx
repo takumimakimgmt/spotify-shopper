@@ -7,6 +7,7 @@ import {
 } from "@/lib/state/usePlaylistAnalyzer";
 
 const {
+  readLibrary,
   deleteSavedRekordboxXmlMock,
   getPlaylistMock,
   getSavedRekordboxXmlMetaMock,
@@ -15,6 +16,7 @@ const {
   saveRekordboxXmlFileMock,
   matchSnapshotWithXmlMock,
 } = vi.hoisted(() => ({
+  readLibrary: vi.fn(),
   matchSnapshotWithXmlMock: vi.fn(),
   deleteSavedRekordboxXmlMock: vi.fn(),
   getPlaylistMock: vi.fn(),
@@ -22,6 +24,10 @@ const {
   getSavedRekordboxXmlMock: vi.fn(),
   postPlaylistWithRekordboxUploadMock: vi.fn(),
   saveRekordboxXmlFileMock: vi.fn(),
+}));
+
+vi.mock("@/lib/rekordbox/browserMatch", () => ({
+  readLocalLibrary: readLibrary,
 }));
 
 vi.mock("@/lib/api/playlist", () => ({
@@ -112,6 +118,7 @@ describe("usePlaylistAnalyzer Spotify flow", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     currentApi = null;
+    readLibrary.mockReset().mockResolvedValue({ fingerprint: "a".repeat(64) });
     getPlaylistMock.mockReset();
     matchSnapshotWithXmlMock.mockReset();
     postPlaylistWithRekordboxUploadMock.mockReset();
@@ -663,6 +670,101 @@ describe("usePlaylistAnalyzer Spotify flow", () => {
       expect.objectContaining({ error_code: "PLAYLIST_INVALID" }),
     );
     expect(getPlaylistMock).not.toHaveBeenCalled();
+    expect(postPlaylistWithRekordboxUploadMock).not.toHaveBeenCalled();
+  });
+
+  test("checks library contents before resuming after reload", async () => {
+    const key = "playlist-shopper-analysis-draft";
+    const first = new File(["A"], "collection.xml");
+    postPlaylistWithRekordboxUploadMock.mockRejectedValueOnce({
+      message: "Temporary failure",
+      code: "SPOTIFY_UNAVAILABLE",
+      retryable: true,
+    });
+    await act(async () => {
+      root.render(<Harness onRender={(api) => void (currentApi = api)} />);
+    });
+    act(() => {
+      currentApi!.setRekordboxFile(first);
+      currentApi!.setPlaylistUrlInput(spotifyPlaylistUrl);
+    });
+    await act(async () => {
+      await currentApi!.handleAnalyze({ preventDefault() {} } as FormEvent);
+    });
+    const saved = localStorage.getItem(key)!;
+    expect(JSON.parse(saved).xmlFingerprint).toBe("a".repeat(64));
+    act(() => root.unmount());
+    root = createRoot(container);
+    await act(async () => {
+      root.render(<Harness onRender={(api) => void (currentApi = api)} />);
+    });
+    readLibrary.mockResolvedValueOnce({ fingerprint: "b".repeat(64) });
+    act(() => {
+      currentApi!.setRekordboxFile(new File(["B"], first.name));
+    });
+    await act(async () => currentApi!.resumeAnalysis());
+    expect(currentApi!.errorText).toContain("differs");
+    expect(currentApi!.isProcessing).toBe(false);
+    expect(localStorage.getItem(key)).toBe(saved);
+    expect(postPlaylistWithRekordboxUploadMock).toHaveBeenCalledTimes(1);
+    expect(getPlaylistMock).not.toHaveBeenCalled();
+    postPlaylistWithRekordboxUploadMock.mockResolvedValueOnce(
+      playlistResponse(),
+    );
+    act(() => {
+      currentApi!.setRekordboxFile(new File(["A"], "renamed.xml"));
+    });
+    await act(async () => currentApi!.resumeAnalysis());
+    expect(postPlaylistWithRekordboxUploadMock).toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+
+  test("keeps older XML drafts available without silently resuming", async () => {
+    const key = "playlist-shopper-analysis-draft";
+    const saved = JSON.stringify({
+      version: 1,
+      pendingUrls: [spotifyPlaylistUrl],
+      useXml: true,
+      refresh: false,
+      updatedAt: 1,
+    });
+    localStorage.setItem(key, saved);
+    await act(async () => {
+      root.render(<Harness onRender={(api) => void (currentApi = api)} />);
+    });
+    await act(async () => currentApi!.resumeAnalysis());
+    expect(currentApi!.errorText).toContain("older batch");
+    expect(currentApi!.playlistUrlInput).toBe(spotifyPlaylistUrl);
+    expect(localStorage.getItem(key)).toBe(saved);
+    expect(readLibrary).not.toHaveBeenCalled();
+    expect(getPlaylistMock).not.toHaveBeenCalled();
+  });
+
+  test("cancelling XML preparation leaves the draft untouched", async () => {
+    let finish!: () => void;
+    readLibrary.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ fingerprint: "a".repeat(64) });
+        }),
+    );
+    await act(async () => {
+      root.render(<Harness onRender={(api) => void (currentApi = api)} />);
+    });
+    act(() => {
+      currentApi!.setRekordboxFile(new File(["A"], "collection.xml"));
+      currentApi!.setPlaylistUrlInput(spotifyPlaylistUrl);
+    });
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = currentApi!.handleAnalyze({ preventDefault() {} } as FormEvent);
+    });
+    await act(async () => {
+      currentApi!.cancelAnalyze();
+      finish();
+      await pending;
+    });
+    expect(currentApi!.resumableDraft).toBeNull();
     expect(postPlaylistWithRekordboxUploadMock).not.toHaveBeenCalled();
   });
 
