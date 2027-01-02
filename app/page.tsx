@@ -804,7 +804,10 @@ function PageInner() {
         )}
       </div>
       <footer className="py-6 text-center text-xs">
-        <Link className="ps-link" href={language === "ja" ? "/privacy#ja" : "/privacy#en"}>
+        <Link
+          className="ps-link"
+          href={language === "ja" ? "/privacy#ja" : "/privacy#en"}
+        >
           {language === "ja" ? "プライバシーポリシー" : "Privacy policy"}
         </Link>
       </footer>

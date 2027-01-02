@@ -119,9 +119,11 @@ describe("official Beatport Store deeplinks", () => {
       expect(withBeatportAid(official)).toBe(
         "https://www.beatport.com/search?q=BAKEY&type=tracks",
       );
-      expect(withBeatportAid("https://beatport.com/track/a/1?a_aid=x&a_cid=y&a_bid=z")).toBe(
-        "https://beatport.com/track/a/1",
-      );
+      expect(
+        withBeatportAid(
+          "https://beatport.com/track/a/1?a_aid=x&a_cid=y&a_bid=z",
+        ),
+      ).toBe("https://beatport.com/track/a/1");
     }
   });
 
