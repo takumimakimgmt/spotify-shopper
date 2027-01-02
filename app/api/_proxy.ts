@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { directPlaylist } from "../../lib/spotify/direct";
 import net from "node:net";
 
 type ErrorShape = {
@@ -461,42 +462,6 @@ export async function proxyToBackend(req: NextRequest, endpoint: string) {
     });
   }
 
-  const backend = getBackendBaseUrl();
-  if (!backend) {
-    return proxyJsonError(500, {
-      error: "backend_url_missing",
-      message:
-        "Set BACKEND_URL (recommended) or NEXT_PUBLIC_BACKEND_URL / NEXT_PUBLIC_API_BASE_URL / API_BASE_URL.",
-      requestId,
-      endpoint,
-      durationMs: nowMs() - startedAt,
-    } satisfies ErrorShape);
-  }
-
-  if (!backendHostAllowed(backend)) {
-    return proxyJsonError(500, {
-      error: "backend_url_disallowed",
-      message:
-        "BACKEND_URL hostname is disallowed (private IP literal or invalid).",
-      requestId,
-      endpoint,
-      upstreamHost: backend.hostname,
-      durationMs: nowMs() - startedAt,
-    } satisfies ErrorShape);
-  }
-
-  const allowedHosts = getAllowedBackendHosts(backend);
-  if (!allowedHosts.has(backend.hostname.toLowerCase())) {
-    return proxyJsonError(500, {
-      error: "backend_url_disallowed",
-      message: "BACKEND_URL hostname is not in BACKEND_HOST_ALLOWLIST.",
-      requestId,
-      endpoint,
-      upstreamHost: backend.hostname,
-      durationMs: nowMs() - startedAt,
-    } satisfies ErrorShape);
-  }
-
   const incomingUrl = new URL(req.url);
   const method = req.method.toUpperCase();
 
@@ -590,6 +555,50 @@ export async function proxyToBackend(req: NextRequest, endpoint: string) {
       endpoint,
       durationMs: nowMs() - startedAt,
     });
+  }
+
+  if (endpoint === "playlist" && method === "GET") {
+    const direct = await directPlaylist(
+      incomingUrl.searchParams,
+      req.signal,
+      requestId,
+    );
+    if (direct) return direct;
+  }
+  const backend = getBackendBaseUrl();
+  if (!backend) {
+    return proxyJsonError(500, {
+      error: "backend_url_missing",
+      message:
+        "Set BACKEND_URL (recommended) or NEXT_PUBLIC_BACKEND_URL / NEXT_PUBLIC_API_BASE_URL / API_BASE_URL.",
+      requestId,
+      endpoint,
+      durationMs: nowMs() - startedAt,
+    } satisfies ErrorShape);
+  }
+
+  if (!backendHostAllowed(backend)) {
+    return proxyJsonError(500, {
+      error: "backend_url_disallowed",
+      message:
+        "BACKEND_URL hostname is disallowed (private IP literal or invalid).",
+      requestId,
+      endpoint,
+      upstreamHost: backend.hostname,
+      durationMs: nowMs() - startedAt,
+    } satisfies ErrorShape);
+  }
+
+  const allowedHosts = getAllowedBackendHosts(backend);
+  if (!allowedHosts.has(backend.hostname.toLowerCase())) {
+    return proxyJsonError(500, {
+      error: "backend_url_disallowed",
+      message: "BACKEND_URL hostname is not in BACKEND_HOST_ALLOWLIST.",
+      requestId,
+      endpoint,
+      upstreamHost: backend.hostname,
+      durationMs: nowMs() - startedAt,
+    } satisfies ErrorShape);
   }
 
   const target = new URL(`/api/${endpoint}`, backend);
