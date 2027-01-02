@@ -2,6 +2,8 @@ import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { useBuyQueue } from "@/lib/state/useBuyQueue";
+import ResultsTable from "@/app/components/ResultsTable";
+import { isBrowseOnly } from "@/lib/domain/libraryMatch";
 import SidePanels from "@/app/components/SidePanels";
 import type { PlaylistRow, ResultState } from "@/lib/types";
 
@@ -37,6 +39,32 @@ describe("persistent purchase queue and XML actions", () => {
     container.remove();
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+  it("keeps store search visible without per-track save prompts until XML is checked", () => {
+    const unchecked = { ...track, owned: null } as PlaylistRow;
+    const render = (tracks: PlaylistRow[], hasRekordboxData: boolean) => {
+      const result = { tracks, hasRekordboxData };
+      act(() =>
+        root.render(
+          <ResultsTable
+            currentResult={result}
+            displayedTracks={tracks}
+            browseOnly={isBrowseOnly(result)}
+            onSaveBatch={() => {}}
+          />,
+        ),
+      );
+    };
+    render([unchecked], false);
+    expect(container.textContent).toContain("Search Beatport");
+    expect(container.textContent).not.toContain("Add XML to save");
+    expect(container.textContent).not.toContain("Add to Buy Later");
+    expect(container.querySelectorAll("th")).toHaveLength(2);
+    render([unchecked], true);
+    expect(container.querySelectorAll("th")).toHaveLength(3);
+    render([unchecked, track], false);
+    expect(container.textContent).toContain("Add to Buy Later");
+    expect(container.querySelectorAll("th")).toHaveLength(3);
   });
   it("surfaces failed persistent saves and permits retry without losing page items", async () => {
     vi.useFakeTimers();

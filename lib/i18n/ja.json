@@ -341,6 +341,7 @@
   "Public playlists · No Spotify login needed": "公開プレイリストに対応 · Spotifyログイン不要",
   "No XML? You can add it after opening the playlist.": "XMLがなくても始められます。曲の一覧を開いてから追加することもできます。",
   "XML stays on this device. Not in XML does not prove you do not own a track.": "XMLはこの端末内で照合します。「XMLになし」は、持っていないと断定するものではありません。",
+  "Search Beatport or Bandcamp now. Check your XML to save missing tracks to Buy Later.": "このままBeatportやBandcampで検索できます。XMLと照合すると、XMLにない曲を「あとで買う」に保存できます。",
   "XML help and limitations": "XMLの書き出し方・照合の範囲",
   "Save {count} tracks": "{count}曲をまとめて保存",
   "Save filtered tracks": "まとめて保存",

@@ -1,4 +1,5 @@
 "use client";
+import XmlHelp from "./XmlHelp";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import React, { useEffect, useState, useRef } from "react";
 import type { PlaylistRow, ResultState } from "../../lib/types";
@@ -135,9 +136,12 @@ export function SidePanels({
             {tr(
               matching
                 ? "Checking all tracks…"
-                : "Add XML to check your library. Browsing and store search still work without it.",
+                : !currentResult.hasRekordboxData
+                  ? "Search Beatport or Bandcamp now. Check your XML to save missing tracks to Buy Later."
+                  : "Add XML to check your library. Browsing and store search still work without it.",
             )}
           </p>
+          {!matching && !currentResult.hasRekordboxData && <XmlHelp />}
         </div>
       )}
       {matchMessage && (

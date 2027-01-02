@@ -135,3 +135,14 @@ export function libraryStateHint(
       "These tracks have not been checked against XML. Add your rekordbox XML to check them.",
   }[state];
 }
+
+export function isBrowseOnly(result: {
+  hasRekordboxData?: boolean;
+  tracks: PlaylistRow[];
+}) {
+  return (
+    !result.hasRekordboxData &&
+    result.tracks.length > 0 &&
+    result.tracks.every((track) => libraryCheckState(track) === "unchecked")
+  );
+}

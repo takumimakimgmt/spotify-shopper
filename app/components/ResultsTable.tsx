@@ -23,6 +23,7 @@ import { getBuyQueueItemId } from "@/lib/state/useBuyQueue";
 type ReviewAction = "owned" | "different_version" | null;
 type ReviewHandler = (track: PlaylistRow, action: ReviewAction) => void;
 type Props = {
+  browseOnly?: boolean;
   blocked?: ReadonlySet<string>;
   saveBatchSummary?: { duplicates: number; saved: number; excluded: number };
   showChanges?: boolean;
@@ -55,6 +56,7 @@ function StoreLinksInline({ track }: { track: PlaylistRow }) {
 }
 
 export default function ResultsTable({
+  browseOnly = false,
   blocked,
   showChanges = false,
   compactStatus = false,
@@ -118,7 +120,7 @@ export default function ResultsTable({
             total: rows.length,
           })}
         </p>
-        {position === "Track pages" && onSaveBatch && (
+        {position === "Track pages" && !browseOnly && onSaveBatch && (
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
@@ -232,7 +234,8 @@ export default function ResultsTable({
       className="scroll-mt-44 space-y-3 outline-none"
     >
       {pageControls("Track pages")}
-      {onSaveBatch &&
+      {!browseOnly &&
+        onSaveBatch &&
         saveBatchSummary &&
         !allEligibleSaved &&
         (saveBatchSummary.duplicates > 0 ||
@@ -279,7 +282,7 @@ export default function ResultsTable({
               onAddToBuyQueue={onAddToBuyQueue}
               onReviewDecision={onReviewDecision}
               reviewReady={reviewReady}
-              compactStatus={compactStatus}
+              compactStatus={browseOnly || compactStatus}
             />
           ))
         )}
@@ -288,13 +291,16 @@ export default function ResultsTable({
       <div className="hidden md:block">
         <table className="w-full table-fixed text-sm">
           <colgroup>
-            <col className="w-[52%]" />
-            <col className="w-[34%]" />
-            <col className="w-[14%]" />
+            <col className={browseOnly ? "w-[60%]" : "w-[52%]"} />
+            <col className={browseOnly ? "w-[40%]" : "w-[34%]"} />
+            {!browseOnly && <col className="w-[14%]" />}
           </colgroup>
           <thead className="border-b border-white/15 text-left text-xs font-medium text-muted">
             <tr>
-              {["Track", "Store", "Save"].map((label) => (
+              {(browseOnly
+                ? ["Track", "Store"]
+                : ["Track", "Store", "Save"]
+              ).map((label) => (
                 <th key={label} scope="col" className="px-3 py-3">
                   {tr(label)}
                 </th>
@@ -313,7 +319,8 @@ export default function ResultsTable({
                 onAddToBuyQueue={onAddToBuyQueue}
                 onReviewDecision={onReviewDecision}
                 reviewReady={reviewReady}
-                compactStatus={compactStatus}
+                browseOnly={browseOnly}
+                compactStatus={browseOnly || compactStatus}
               />
             ))}
           </tbody>
@@ -325,6 +332,7 @@ export default function ResultsTable({
 }
 
 function DesktopTrackRow({
+  browseOnly,
   compactStatus,
   blocked,
   track,
@@ -333,6 +341,7 @@ function DesktopTrackRow({
   onReviewDecision,
   reviewReady,
 }: {
+  browseOnly: boolean;
   blocked?: boolean;
   track: PlaylistRow;
   compactStatus?: boolean;
@@ -377,45 +386,47 @@ function DesktopTrackRow({
             <span className="text-sm text-muted">{tr("Not found")}</span>
           )}
         </td>
-        <td className="px-3 py-3 align-middle">
-          {owned === true ? null : owned === false && primary ? (
-            isQueued ? (
-              <span className="inline-flex items-center gap-1 text-sm text-muted">
-                <span aria-hidden="true">✓</span>
-                {tr("Saved")}
-              </span>
-            ) : blocked ? (
-              <span className="text-sm text-muted">
-                {tr("Check other playlist results")}
-              </span>
+        {!browseOnly && (
+          <td className="px-3 py-3 align-middle">
+            {owned === true ? null : owned === false && primary ? (
+              isQueued ? (
+                <span className="inline-flex items-center gap-1 text-sm text-muted">
+                  <span aria-hidden="true">✓</span>
+                  {tr("Saved")}
+                </span>
+              ) : blocked ? (
+                <span className="text-sm text-muted">
+                  {tr("Check other playlist results")}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onAddToBuyQueue?.(track, primary)}
+                  className="ps-action-secondary whitespace-nowrap"
+                >
+                  {tr("Buy Later")}
+                </button>
+              )
             ) : (
-              <button
-                type="button"
-                onClick={() => onAddToBuyQueue?.(track, primary)}
-                className="ps-action-secondary whitespace-nowrap"
+              <span
+                className="text-sm text-muted"
+                title={tr(libraryMatchExplanation(track))}
               >
-                {tr("Buy Later")}
-              </button>
-            )
-          ) : (
-            <span
-              className="text-sm text-muted"
-              title={tr(libraryMatchExplanation(track))}
-            >
-              {tr(
-                owned == null
-                  ? libraryCheckState(track) === "unchecked"
-                    ? "Add XML to save"
-                    : "Review needed"
-                  : "Unavailable",
-              )}
-            </span>
-          )}
-        </td>
+                {tr(
+                  owned == null
+                    ? libraryCheckState(track) === "unchecked"
+                      ? "Add XML to save"
+                      : "Review needed"
+                    : "Unavailable",
+                )}
+              </span>
+            )}
+          </td>
+        )}
       </tr>
       <tr hidden={!expanded} id={detailsId}>
         <td
-          colSpan={3}
+          colSpan={browseOnly ? 2 : 3}
           className="border-b border-white/10 bg-white/[0.025] px-5 py-5 text-xs text-secondary"
         >
           {track.changeStatus && track.changeStatus !== "unchanged" && (

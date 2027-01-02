@@ -23,6 +23,7 @@ Result workspace
 - XML size uses MAX_XML_BYTES (50 MiB) in validateXmlSize. Oversize errors stay on the XML field.
 - The browser flow does not upload XML. Reading and matching stay in local workers.
 */
+import { isBrowseOnly } from "@/lib/domain/libraryMatch";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import React, { useEffect, useRef, Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -173,6 +174,7 @@ function PageInner() {
     : null;
   const lastDefaultFilter = useRef<string | null>(null);
   const { setCategoryFilter } = filters;
+  const browseOnly = !!vm.currentResult && isBrowseOnly(vm.currentResult);
   const hasMatchedXml = !!vm.currentResult?.hasRekordboxData;
   useEffect(() => {
     if (!defaultFilterKey || lastDefaultFilter.current === defaultFilterKey)
@@ -653,6 +655,7 @@ function PageInner() {
                   </div>
                 )}
                 <ResultsFilterBar
+                  browseOnly={browseOnly}
                   result={vm.currentResult}
                   filters={filters}
                   queue={queueButton()}
@@ -709,6 +712,7 @@ function PageInner() {
                   </details>
                 )}
                 <ResultsTable
+                  browseOnly={browseOnly}
                   showChanges={!!vm.currentResult.changeSummary?.hasPrevious}
                   compactStatus={filters.categoryFilter === "toBuy"}
                   onSaveBatch={saveFilteredTracks}
