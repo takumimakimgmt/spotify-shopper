@@ -6,7 +6,7 @@ let timer: number | undefined;
 
 // Opt in locally using the URL fragment. No data, requests or retries added.
 function diagnostic(status: string) {
-  if (typeof window !== "undefined" && window.location.hash === "#usage-check")
+  if (typeof window !== "undefined" && window.location?.hash === "#usage-check")
     console.info("[usage-check] " + status);
 }
 
@@ -24,6 +24,7 @@ function flush() {
   timer = undefined;
   if (!pending.size) return;
   if (!permitted()) {
+    pending.clear();
     diagnostic("disabled");
     return;
   }
