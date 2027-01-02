@@ -1,3 +1,4 @@
+import { daily } from "@/lib/usage/daily";
 import { parseSteps } from "@/lib/usage/events";
 
 export function POST(request: Request) {
@@ -19,7 +20,9 @@ export function POST(request: Request) {
   if (
     request.headers.get("dnt") !== "1" &&
     request.headers.get("sec-gpc") !== "1"
-  )
+  ) {
+    daily(steps);
     console.info("shopper_usage_v1 " + steps.join(","));
+  }
   return new Response(null, { status: 204 });
 }

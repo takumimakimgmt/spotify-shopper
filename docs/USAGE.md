@@ -23,3 +23,11 @@ node scripts/usage-summary.mjs < messages.txt
 - `delivery failed` または `request unavailable` は応答を取得できていない。リクエストログと突き合わせる。保護されたプレビューでは認証Cookieなしのため本番と条件が異なる。
 
 `pnpm exec vitest run tests/usage.test.ts` で、ブラウザ由来のOriginを模擬してクライアントと受信処理の契約を検証できる。本番には送信しない。
+
+## 取得の監視と日次集計
+
+短期ログを使う場合、shopper_read_v1 も集計対象に含める。API 完了ごとに結果区分と所要時間帯だけを記録する。DNT/GPC 適用分を除き、キャッシュ利用や再試行も1リクエストずつ数える。成功率の分母には入力エラー・中断も含む。rate と quota は Spotify の制限による待機中の拒否も含む。local_limit はサイト側の制限。利用枠の実消費数とは異なる。
+
+日次保存は任意。Vercel Production だけに専用 Upstash Redis の SHOPPER_STATS_REST_URL と SHOPPER_STATS_REST_TOKEN を両方設定すると有効になる。利用条件・料金上限とプライバシー表示を確認してから有効化すること。プレビューや未設定時に書き込みは行わない。JST の日付ごとに件数だけを加算し、当日開始から30日後に削除する。書き込みは応答後に実行し、失敗時は再送せず shopper_daily_write_failed または shopper_daily_schedule_failed を残す。診断・自己テストの操作は集計後には除外できない。
+
+同じ環境変数を読み取り用に設定した端末で node scripts/usage-summary.mjs --daily YYYY-MM-DD を実行する。日次集計では受信バッチ数 reports は null。ログと日次集計を足し合わせない。どちらの集計にも --check を付けられる。終了コード 0 は取得記録あり・警告なし、1 は Spotify 制限、5xx、15秒以上の応答のいずれかを検出、または集計失敗、2 は取得記録なし。自動通知は行わない。
