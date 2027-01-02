@@ -11,7 +11,12 @@ import {
   normalizeStoredResults,
   serializeAnalysisHistory,
 } from "@/lib/storage/analysisHistory";
-import { buildPurchasePlan } from "@/lib/domain/purchasePlan";
+import { buyLaterBatch } from "@/lib/domain/buyLaterBatch";
+import { queueContext } from "@/lib/domain/buyQueueEvidence";
+import {
+  blockedRecordingIds,
+  buildPurchasePlan,
+} from "@/lib/domain/purchasePlan";
 import { effectiveOwned } from "@/lib/domain/libraryMatch";
 import { allChangesUnchanged, selectDisplayedTracks } from "@/lib/ui/selectors";
 import type { PlaylistRow, ResultState } from "@/lib/types";
@@ -338,4 +343,39 @@ describe("combined purchase plan", () => {
       ]),
     ).toEqual([]);
   });
+});
+
+it("uses each source library even when two results share a recording", () => {
+  const first = result([row()], "library-b", "b");
+  const active = result([row()], "library-a", "a");
+  const [entry] = buildPurchasePlan([
+    ["b", first],
+    ["a", active],
+  ]);
+  expect(entry.source).toBe(first);
+  expect(queueContext(entry.source).libraryFingerprint).toBe("library-b");
+  expect(queueContext(active).libraryFingerprint).toBe("library-a");
+});
+
+it("keeps bulk and combined candidates consistent across all results", () => {
+  const remix = row("Song (Other Remix)");
+  const active = result([row(), remix]);
+  const conflicts = [
+    row("Song", { owned: true }),
+    row("Song", { owned: null }),
+    row("Song", { owned: null, ownedReason: "version_mismatch" }),
+    row("Song", { reviewDecision: { action: "owned", updatedAt: "now" } }),
+  ];
+  for (const conflict of conflicts) {
+    const results: Array<[string, ResultState]> = [
+      ["a", active],
+      ["b", result([conflict])],
+    ];
+    const blocked = blockedRecordingIds(results);
+    const batch = buyLaterBatch(active.tracks, new Set(), blocked);
+    expect(batch.map((item) => item.track)).toEqual([remix]);
+    expect(buildPurchasePlan(results).map((item) => item.track)).toEqual([
+      remix,
+    ]);
+  }
 });

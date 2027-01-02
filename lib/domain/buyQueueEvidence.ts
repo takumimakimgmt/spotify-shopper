@@ -42,6 +42,15 @@ export function captureQueueEvidence(
   });
 }
 
+export function queueContext(result: ResultState): QueueContext {
+  return {
+    checkedAt: result.meta?.rekordbox?.matched_at,
+    xmlFilename: result.rekordboxMeta?.filename,
+    rulesVersion: result.meta?.ownership_rules_version,
+    libraryFingerprint: result.meta?.rekordbox?.library_sha256,
+  };
+}
+
 /** Scan result history once, not once per saved track. */
 export function latestQueueEvidence(
   results: Array<[string, ResultState]>,
@@ -49,12 +58,7 @@ export function latestQueueEvidence(
 ) {
   const current = new Map<string, QueueEvidence>();
   for (const [, result] of results) {
-    const context = {
-      checkedAt: result.meta?.rekordbox?.matched_at,
-      xmlFilename: result.rekordboxMeta?.filename,
-      rulesVersion: result.meta?.ownership_rules_version,
-      libraryFingerprint: result.meta?.rekordbox?.library_sha256,
-    };
+    const context = queueContext(result);
     if (
       !context.checkedAt ||
       !context.libraryFingerprint ||

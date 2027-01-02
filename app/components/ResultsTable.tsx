@@ -21,6 +21,7 @@ import { getBuyQueueItemId } from "@/lib/state/useBuyQueue";
 type ReviewAction = "owned" | "different_version" | null;
 type ReviewHandler = (track: PlaylistRow, action: ReviewAction) => void;
 type Props = {
+  blocked?: ReadonlySet<string>;
   saveBatchSummary?: { duplicates: number; saved: number; excluded: number };
   showChanges?: boolean;
   compactStatus?: boolean;
@@ -52,6 +53,7 @@ function StoreLinksInline({ track }: { track: PlaylistRow }) {
 }
 
 export default function ResultsTable({
+  blocked,
   showChanges = false,
   compactStatus = false,
   saveBatchSummary,
@@ -87,7 +89,11 @@ export default function ResultsTable({
   const pageRows = rows.slice(start, start + pageSize);
   const allEligibleSaved =
     saveBatchCount === 0 &&
-    rows.some((track) => effectiveOwned(track) === false);
+    rows.some(
+      (track) =>
+        effectiveOwned(track) === false &&
+        !blocked?.has(getBuyQueueItemId(track)),
+    );
   const goToPage = (next: number) => {
     setSelection({
       key: viewKey,
@@ -261,6 +267,7 @@ export default function ResultsTable({
           pageRows.map((t, i) => (
             <TrackCard
               key={`${getBuyQueueItemId(t)}-${i}`}
+              blocked={blocked?.has(getBuyQueueItemId(t))}
               track={showChanges ? t : { ...t, changeStatus: undefined }}
               queuedTrackIds={queuedTrackIds}
               onAddToBuyQueue={onAddToBuyQueue}
@@ -292,6 +299,7 @@ export default function ResultsTable({
             {pageRows.map((track, i) => (
               <DesktopTrackRow
                 key={`${getBuyQueueItemId(track)}-${i}`}
+                blocked={blocked?.has(getBuyQueueItemId(track))}
                 track={
                   showChanges ? track : { ...track, changeStatus: undefined }
                 }
@@ -312,12 +320,14 @@ export default function ResultsTable({
 
 function DesktopTrackRow({
   compactStatus,
+  blocked,
   track,
   queuedTrackIds,
   onAddToBuyQueue,
   onReviewDecision,
   reviewReady,
 }: {
+  blocked?: boolean;
   track: PlaylistRow;
   compactStatus?: boolean;
 } & Pick<
@@ -368,6 +378,10 @@ function DesktopTrackRow({
                 <span aria-hidden="true">✓</span>
                 {tr("Saved")}
               </span>
+            ) : blocked ? (
+              <span className="text-sm text-muted">
+                {tr("Check other playlist results")}
+              </span>
             ) : (
               <button
                 type="button"
@@ -416,12 +430,14 @@ function DesktopTrackRow({
 
 function TrackCard({
   compactStatus,
+  blocked,
   track,
   queuedTrackIds,
   onAddToBuyQueue,
   onReviewDecision,
   reviewReady,
 }: {
+  blocked?: boolean;
   compactStatus?: boolean;
   onReviewDecision?: ReviewHandler;
   reviewReady?: boolean;
@@ -472,6 +488,10 @@ function TrackCard({
             <span className="inline-flex items-center gap-1 text-sm text-muted">
               <span aria-hidden="true">✓</span>
               {tr("Saved")}
+            </span>
+          ) : blocked ? (
+            <span className="text-sm text-muted">
+              {tr("Check other playlist results")}
             </span>
           ) : (
             <button
