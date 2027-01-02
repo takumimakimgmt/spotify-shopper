@@ -2,6 +2,8 @@ import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { useBuyQueue } from "@/lib/state/useBuyQueue";
+import ResultsFilterBar from "@/app/components/ResultsFilterBar";
+import { useFiltersState } from "@/lib/state/useFiltersState";
 import ResultsTable from "@/app/components/ResultsTable";
 import { isBrowseOnly } from "@/lib/domain/libraryMatch";
 import SidePanels from "@/app/components/SidePanels";
@@ -39,6 +41,67 @@ describe("persistent purchase queue and XML actions", () => {
     container.remove();
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+  it("offers XML help and search before matching and restores the categories after matching", () => {
+    function FirstResults({ result }: { result: ResultState }) {
+      const filters = useFiltersState();
+      return (
+        <>
+          <ResultsFilterBar
+            result={result}
+            filters={filters}
+            browseOnly={isBrowseOnly(result)}
+            queue={<button>Saved list</button>}
+          />
+          <SidePanels
+            currentResult={result}
+            displayedTracks={result.tracks}
+            ownedCount={0}
+            toBuyCount={0}
+            unknownCount={1}
+            rekordboxFile={null}
+            applySnapshotWithXml={vi.fn()}
+            handleExportCSV={() => {}}
+          />
+        </>
+      );
+    }
+    const result = {
+      title: "P",
+      total: 1,
+      tracks: [{ ...track, owned: null }],
+      playlistUrl: "u",
+      analyzedAt: 0,
+      hasRekordboxData: false,
+    } as ResultState;
+    act(() => root.render(<FirstResults result={result} />));
+    expect(
+      container.querySelector('[aria-label="Track status filter"]'),
+    ).toBeNull();
+    expect(container.querySelector('input[type="search"]')).not.toBeNull();
+    expect(container.textContent).toContain("Saved list");
+    expect(container.textContent).toContain("Search Beatport or Bandcamp now");
+    const help = Array.from(container.querySelectorAll("summary")).find(
+      (el) => el.textContent === "XML help and limitations",
+    )!;
+    act(() => help.click());
+    expect(help.closest("details")?.open).toBe(true);
+    expect(help.closest("details")?.textContent).toContain(
+      "How to export your rekordbox XML",
+    );
+    act(() =>
+      root.render(
+        <FirstResults
+          result={{ ...result, hasRekordboxData: true, tracks: [track] }}
+        />,
+      ),
+    );
+    expect(
+      container.querySelectorAll('[aria-label="Track status filter"] button'),
+    ).toHaveLength(5);
+    expect(container.textContent).not.toContain(
+      "Search Beatport or Bandcamp now",
+    );
   });
   it("keeps store search visible without per-track save prompts until XML is checked", () => {
     const unchecked = { ...track, owned: null } as PlaylistRow;
