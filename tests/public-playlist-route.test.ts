@@ -6,7 +6,7 @@ const { proxy, authenticated, session } = vi.hoisted(() => ({
   authenticated: vi.fn(),
   session: vi.fn(),
 }));
-vi.mock("@/app/api/_proxy", () => ({ proxyToBackend: proxy }));
+vi.mock("@/app/api/playlist/public", () => ({ publicPlaylist: proxy }));
 vi.mock("@/lib/spotify/playlist", () => ({
   authenticatedPlaylist: authenticated,
 }));

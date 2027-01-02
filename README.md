@@ -32,7 +32,7 @@ See [the design system](docs/DESIGN.md) for shared visual rules, component roles
 
 - Spotify playlist input.
 - Local rekordbox XML selection.
-- Track ownership matching using the existing frontend/backend ownership logic.
+- Track ownership matching using the browser matcher.
 - Results table with All, Not in XML, Matched / confirmed, Needs review, and Not checked filters.
 - Search and basic sorting by title, artist, or album.
 - CSV export for displayed results.
@@ -43,7 +43,7 @@ See [the design system](docs/DESIGN.md) for shared visual rules, component roles
 - Matching depends on playlist metadata and the exported Rekordbox XML.
 - Original XML files up to 50 MiB, 100,000 library entries and 10,000 playlist tracks are checked locally. Reading the XML and matching both run in Web Workers, so a large file does not freeze the page. XML and library metadata are not uploaded.
 - Spotify `duration_ms` is kept only when that track's provider value is a positive whole number of milliseconds. Missing, null, zero, negative, decimal, string, and boolean values omit that track's duration. Nothing is parsed out of a string or filled in from another track. A saved result that has no duration does not gain one when only the XML is checked again. Fetch the Spotify playlist again; a duration can affect the verdict only for tracks Spotify supplied it for. Duration never proves that two recordings are the same or that a track is owned. When both sides have a duration and they differ by more than 2 seconds, the row is "Needs review". An ISRC match is unchanged by duration alone.
-- The browser matcher is rules version 6. Numeric endings, title annotations and featured credits are checked before confirming a title match. Recheck older automatic results with your XML. The retired XML routes (including underscore aliases) return 410 without forwarding the request. Use GET /api/playlist and local comparison. In production the backend requires `BACKEND_PROXY_TOKEN` on `/api/*`. The frontend proxy attaches that token to the upstream request. The browser does not send it.
+- The browser matcher is rules version 6. Numeric endings, title annotations and featured credits are checked before confirming a title match. Recheck older automatic results with your XML. The retired XML routes (including underscore aliases) return 410 without forwarding the request. Use GET /api/playlist and local comparison.
 - Saved results use browser storage and may be cleared by the browser. A stored analysis keeps the duration it had when it was saved.
 - Purchase links are best-effort search or store links when available.
 - Only Spotify playlist URLs are supported in the current sharing flow.
@@ -102,9 +102,7 @@ pnpm api:sync
 
 See `.env.example` and `docs/env-contract.md`.
 
-- `NEXT_PUBLIC_API_BASE_URL`: public backend API base URL.
-
-The proxy also recognizes `BACKEND_URL`, `NEXT_PUBLIC_BACKEND_URL`, and `API_BASE_URL`; `BACKEND_URL` is the recommended server-side name when available.
+- `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` are server-only. The same-origin GET /api/playlist reads Spotify directly. Missing credentials return 503. GET /api/health checks the web process only.
 
 ## Production Smoke Test Checklist
 

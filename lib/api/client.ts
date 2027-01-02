@@ -129,36 +129,13 @@ export async function fetchWithRetry(
   }
 }
 
-const DEFAULT_BACKEND_ORIGIN = [
-  ["https", "://"].join(""),
-  ["spotify-shopper-backend", "onrender", "com"].join("."),
-].join("");
-
-function resolveApiUrl(path: string): string {
-  if (path.startsWith("http")) return path;
-  // In the browser, prefer same-origin Next.js API routes (/api/*).
-  if (path.startsWith("/api/")) return path;
-  if (!BASE_URL) return path;
-  return path;
-}
-
-const BASE_URL = (
-  process.env.NEXT_PUBLIC_BACKEND_URL || DEFAULT_BACKEND_ORIGIN
-).replace(/\/+$/, "");
-export function getBackendUrl(): string {
-  if (!BASE_URL) {
-    throw new Error("NEXT_PUBLIC_BACKEND_URL environment variable is not set");
-  }
-  return BASE_URL;
-}
-
 export async function fetchJson<T>(
   path: string,
   init?: RequestInit,
   schema?: ZodTypeAny,
   opts?: RetryOptions,
 ): Promise<T> {
-  const url = resolveApiUrl(path);
+  const url = path;
   const playlist = path.split("?")[0] === "/api/playlist";
   const res = await fetchWithRetry(url, init, {
     ...opts,
@@ -206,13 +183,4 @@ export async function fetchJson<T>(
     );
   }
   return parsed.data as T;
-}
-
-export async function fetchJsonWithBase<T>(
-  path: string,
-  init?: RequestInit,
-  schema?: ZodTypeAny,
-): Promise<T> {
-  const url = path.startsWith("http") ? path : `${BASE_URL}${path}`;
-  return fetchJson<T>(url, init, schema);
 }

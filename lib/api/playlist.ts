@@ -34,24 +34,6 @@ export type MatchSnapshotWithXmlResponse = {
   [key: string]: unknown;
 };
 
-const _DIRECT_BACKEND_ORIGIN = (
-  process.env.NEXT_PUBLIC_BACKEND_URL ||
-  [
-    ["https", "://"].join(""),
-    ["spotify-shopper-backend", "onrender", "com"].join("."),
-  ].join("")
-).replace(/\/+$/, "");
-
-function directApi(path: string): string {
-  if (path.startsWith("http")) return path;
-  // IMPORTANT: In the browser, keep /api/* same-origin to avoid CORS (Next API proxies server-side).
-  if (path.startsWith("/api/")) return path;
-  return path;
-}
-
-/**
- * New API (spotify-only)
- */
 export async function fetchPlaylist(
   params: GetPlaylistParams,
 ): Promise<PlaylistResponse> {
@@ -62,13 +44,11 @@ export async function fetchPlaylist(
   if (params.refresh !== undefined)
     search.set("refresh", String(params.refresh));
 
-  // The playlist GET itself wakes the backend; no separate health request.
   params.signal?.throwIfAborted();
   return fetchJson<PlaylistResponse>(
-    directApi(`/api/playlist?${search.toString()}`),
+    `/api/playlist?${search.toString()}`,
     { signal: params.signal },
     PlaylistResponseSchema,
-    // Allow the proxy's configurable 120s maximum plus transport overhead.
     { timeoutMs: 130_000, retryWindowMs: 5_000 },
   );
 }
